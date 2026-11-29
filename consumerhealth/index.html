@@ -25,7 +25,7 @@
 
     <main class="legal-document">
         <h1>Consumer Health Data Privacy Policy</h1>
-        <p class="last-updated">Last Updated: October 9, 2026</p>
+        <p class="last-updated">Last Updated: November 28, 2026</p>
 
         <p>This is a separate notice required by the <strong>Washington My Health My Data Act</strong> (RCW 19.373) and by <strong>Nevada SB 370</strong> (2023), which added consumer health data provisions to NRS Chapter 603A. Those laws define "consumer health data" broadly, and precise location information can fall inside that definition &mdash; including when it is inferred from data that is not health data.</p>
 
@@ -61,7 +61,7 @@
 
         <p><strong>Precise location.</strong> Under the Washington My Health My Data Act, "consumer health data" includes precise location information that could reasonably indicate a consumer's attempt to acquire or receive health services or supplies. Homebound collects precise location for its safety features. A trip destination is almost always a trailhead, a peak, a crag, or a friend's house &mdash; but the definition is written broadly.</p>
 
-        <p><strong>Activity and duration.</strong> When you create a trip you pick an activity type (for example Run, Hike, or Climb), and we record when it started and ended and, optionally, a difficulty grade you choose. Read broadly, that is exercise information. We collect it because it is what the safety features run on &mdash; the activity sets the default grace period and the safety guidance shown to you, and the times are what the overdue check compares against. We do not measure your body, your performance, or your fitness, and we do not derive any health conclusion from it. While live location is on, we also total the elevation gained from the altitude in your location fixes, so the people who can see your live location can see it; it describes the route, not your body or fitness.</p>
+        <p><strong>Activity and duration.</strong> When you create a trip you pick an activity type (for example Run, Hike, or Climb), and we record when it started and ended. Read broadly, that is exercise information. We collect it because it is what the safety features run on &mdash; the activity sets the default grace period and the safety guidance shown to you, and the times are what the overdue check compares against. We do not measure your body, your performance, or your fitness, and we do not derive any health conclusion from it. While live location is on, we also total the elevation gained from the altitude in your location fixes (or, while you also record your route, from your phone's barometer), so the people who can see your live location can see it; it describes the route, not your body or fitness. If you record your route on a trip, we keep its GPS track and work out its distance, elevation, and moving time; that too describes the route, not your body. If you allow Motion &amp; Fitness, the track also has altitude from your phone's barometer (on a ski day, or your watch's), which measures climbing more accurately than GPS. If you save routes to Apple Health, the workout is written to the Health app on your iPhone; we never receive it. On a ski or snowboard trip, we also work out your runs, vertical and speeds. These describe the route too, not your body. If you join the friends ski leaderboard, your friends on it see your total vertical. Heart rate and calories from an Apple Watch ski workout stay in Apple Health on your devices; we never receive them.</p>
 
         <p>So: to whatever extent either of these is treated as consumer health data, the rest of this notice tells you exactly what we do with it and what you can require of us.</p>
 
@@ -89,13 +89,28 @@
             </tr>
             <tr>
                 <td>You turn on Trip Live Location Sharing</td>
-                <td>A temporary trail of coordinates, altitude, accuracy, speed, and timestamps while the trip is active, plus whether you are moving or stopped, whether your location has stopped updating or sharing is paused and why, whether Precise Location is off, and your battery level and whether it is charging</td>
+                <td>A temporary trail of coordinates, altitude, accuracy, speed, and timestamps while the trip is active, plus whether you are moving or stopped, whether your location has stopped updating or sharing is paused and why, whether Precise Location is off, and your battery level and whether it is charging, and while you also record your route, your phone's barometer reading (used only to total the elevation gained; it isn't added to the trail)</td>
                 <td>So your safety contacts who are your Homebound friends, and the other members of a group trip, can see where you are, and so that, if you become overdue, your email-only contacts can too (Section 5)</td>
             </tr>
             <tr>
-                <td>You share with a Circle</td>
+                <td>You share with a Share list</td>
                 <td>Your most recent location only &mdash; no trail &mdash; with its accuracy and speed, whether you are moving, stopped or paused and why, and your battery level and whether it is charging</td>
                 <td>So the friends you picked can see where you are while the share lasts</td>
+            </tr>
+            <tr>
+                <td>You're an active member of a circle</td>
+                <td>Your most recent location only, no trail, with its accuracy, whether you're moving, stopped or paused, and your battery level and whether it is charging</td>
+                <td>So the other members can see where you are while you're a member and haven't paused</td>
+            </tr>
+            <tr>
+                <td>You record your route on a trip</td>
+                <td>Your GPS track (coordinates, altitude, accuracy, speed, times, and barometer altitude if you allow Motion &amp; Fitness) while the trip is active</td>
+                <td>So you can keep the route, its stats, and, if you choose, post or export it</td>
+            </tr>
+            <tr>
+                <td>You import a ski day from another app</td>
+                <td>The route in the file (coordinates, altitude and times), read on our servers; the file itself isn't kept</td>
+                <td>So the day is in your ski history and totals</td>
             </tr>
             <tr>
                 <td>You trigger an SOS</td>
@@ -103,7 +118,7 @@
                 <td>So your contacts know where to look for you</td>
             </tr>
             <tr>
-                <td>You start Find on a group trip, or let another member find you</td>
+                <td>You start Find on a group trip or in a circle, or let another member find you</td>
                 <td>Your coordinates, accuracy, and the time of each fix, from when you ask until the session ends (an unanswered request expires after 15 minutes, and a session lasts at most 15 minutes), passed only to that member once the session starts, and erased when it ends</td>
                 <td>So the two of you can reach each other</td>
             </tr>
@@ -130,12 +145,12 @@
         <p><strong>We maintain no list of health care facilities and we target no location we did not get from a user.</strong> Every boundary around a place that Homebound uses is evaluated on your own device, and each is drawn around a place a user chose or around your own position:</p>
 
         <ul>
-            <li>a circle around <strong>the destination of the trip you're on</strong>, so the App can remind <em>you</em> to check out when you arrive. Your arrival is not reported to our servers.</li>
+            <li>a circle around <strong>the destination of the trip you're on</strong>, so the App can remind <em>you</em> to check out when you arrive (once per trip, and not on ski or snowboard trips). Your arrival is not reported to our servers.</li>
             <li>on a group trip, a circle of about 15 meters (up to 40 meters when your phone's location is less precise) around <strong>a meetup pin a member dropped</strong>, so that while you are heading there in Find, the App can mark you "Here". That reply is shared with the trip's members.</li>
             <li>while Trip Live Location Sharing is on, a circle of about 200 meters around <strong>your own current position</strong>, so iOS wakes the App to send an update once you move away. It moves with you and is removed when sharing stops.</li>
         </ul>
 
-        <p>Separately, during a Find session on a group trip, our servers compare the two people's locations to tell them when they are close to each other. That is a distance between two people who agreed to find each other, not a boundary around a place.</p>
+        <p>Separately, during a Find session on a group trip or in a circle, our servers compare the two people's locations to tell them when they are close to each other. That is a distance between two people who agreed to find each other, not a boundary around a place.</p>
 
         <p>If you happen to set a medical address as your destination, the boundary exists because you asked for a reminder there &mdash; not because we sought that place out. We do not detect what kind of place a destination is, we do not use it to send you anything, and we do not share the fact of your arrival with anyone.</p>
 
@@ -145,7 +160,7 @@
 
         <ul>
             <li><strong>Collection.</strong> Everything in the table above is collected to deliver the specific feature you turned on or used. We do not collect location for any purpose beyond that, so the necessity exception applies and no separate consent is required. If we ever wanted to collect it for another purpose, we would ask you first, separately, and you could say no.</li>
-            <li><strong>Sharing.</strong> The people who can view your location in Section 5 are people <em>you</em> designate &mdash; the safety contacts on a trip, the friends in a Circle you chose, the members of a group trip you joined, and the audience chosen for a trip you or another member publishes. You designate them in the App, and the act of designating them is your consent to share with them. You can withdraw it at any time by removing a contact, ending a share, or turning the feature off, and sharing stops going forward.</li>
+            <li><strong>Sharing.</strong> The people who can view your location in Section 5 are people <em>you</em> designate &mdash; the safety contacts on a trip, the friends in a Share list you chose, the members of circles you joined, the members of a group trip you joined, and the audience chosen for a trip you or another member publishes. You designate them in the App, and the act of designating them is your consent to share with them. You can withdraw it at any time by removing a contact, ending a share, pausing or leaving a circle, or turning the feature off, and sharing stops going forward.</li>
             <li><strong>Sale.</strong> We do not sell consumer health data, so the separate signed authorization those laws require for a sale is not something we ever seek. See Section 6.</li>
         </ul>
 
@@ -179,13 +194,18 @@
             </tr>
             <tr>
                 <td>Your email-only emergency contacts</td>
-                <td>Your last known location in the overdue email and, on a trip you own, your live location (with its accuracy and time), recent trail, battery level and charging, and moving, stopped, paused, or not-updating status on the tracking page</td>
-                <td>Only once the trip is overdue, only if it shares live location, only while your Allow Live Location setting is on, and, on a group trip you joined, only if your sharing choices for the trip include your contacts</td>
+                <td>Your last known location in the overdue email and, on the tracking page about you (on a group trip, each person on it has their own), your live location (with its accuracy and time), recent trail, battery level and charging, and moving, stopped, paused, or not-updating status</td>
+                <td>Only once the trip is overdue (on the tracking page, until you finish or leave the trip), only if it shares live location, only while your Allow Live Location setting is on, and, on a group trip you joined, only if your sharing choices for the trip include your contacts</td>
             </tr>
             <tr>
-                <td>Friends in a Circle you share with</td>
+                <td>Friends in a Share list you share with</td>
                 <td>Your current location only (no trail), with its accuracy and speed, whether you are moving, stopped or paused and why, and your battery level and whether it is charging</td>
                 <td>Only while a share you started is active, and only until it expires</td>
+            </tr>
+            <tr>
+                <td>Members of a circle you joined</td>
+                <td>Your current location only (no trail), with its accuracy, whether you are moving, stopped or paused, and your battery level and whether it is charging</td>
+                <td>Only while you're an active member and haven't paused; anyone you've blocked is hidden from you</td>
             </tr>
             <tr>
                 <td>Group-trip participants</td>
@@ -194,13 +214,13 @@
             </tr>
             <tr>
                 <td>Other members' safety contacts on a group trip</td>
-                <td>Your SOS location (by email and push), and your latest check-in on the tracking page</td>
+                <td>Your SOS location (by email and push), and, for the trip owner's contacts, your check-in when it's the group's latest, on the owner's tracking page</td>
                 <td>Only on group trips you are on</td>
             </tr>
             <tr>
-                <td>A group-trip member you use Find with</td>
+                <td>A group-trip or circle member you use Find with</td>
                 <td>Your current location, for up to 15 minutes</td>
-                <td>Only during a Find session you started or agreed to, including by turning on "Let the group find me" for that trip</td>
+                <td>Only during a Find session you started or agreed to, including by turning on "Let the group find me" for that trip or "Let this circle find me" for that circle</td>
             </tr>
             <tr>
                 <td>Everyone on your group trip, except anyone in a block with you</td>
@@ -214,7 +234,7 @@
             </tr>
         </table>
 
-        <p>When a friend views your live location on a trip (including on the trip cards on their Friends tab), a member of a group trip you are on views your location, or a friend in a Circle you share with views your location, we record it in an access log, and we record each Find session when it starts. The trip's tracking page, a group member seeing your check-in points in the trip's member list or timeline, and Activity Feed posts are not logged. You can get a copy of the log (Section 7).</p>
+        <p>When a friend views your live location on a trip (including on the trip cards on their Friends tab), a member of a group trip you are on views your location, a friend in a Share list you share with views your location, or a member of a circle you're in views your location, we record it in an access log, and we record each Find session when it starts. The trip's tracking page, a group member seeing your check-in points in the trip's member list or timeline, and Activity Feed posts are not logged. You can get a copy of the log (Section 7).</p>
 
         <h2>6. Third Parties and Affiliates</h2>
 
@@ -244,8 +264,8 @@
             </tr>
             <tr>
                 <td><strong>Cloudflare</strong></td>
-                <td>Network security and delivery for the App's connections, and check-in photo storage</td>
-                <td>Traffic between the App and our servers, including location</td>
+                <td>Network security and delivery for the App's connections, check-in photo storage, and ski resort map files</td>
+                <td>Traffic between the App and our servers, including location, and requests for resort map files, which show which resort and your IP address</td>
             </tr>
             <tr>
                 <td><strong>Resend</strong></td>
@@ -254,8 +274,8 @@
             </tr>
             <tr>
                 <td><strong>Apple</strong></td>
-                <td>Push notifications, sign-in, subscriptions, maps (MapKit search, route travel times, place names, and share-card maps), and connection and App Store update checks</td>
-                <td>Notification content and device tokens; for maps, your device location, map search text, the places looked up, and the map area shown on a share card; for the update check, your App Store country; under the Apple Developer Program Agreement</td>
+                <td>Push notifications, sign-in, subscriptions, maps (MapKit search, route travel times, place names, and share-card maps), weather (WeatherKit), and connection and App Store update checks</td>
+                <td>Notification content and device tokens; for maps, your device location, map search text, the places looked up, and the map area shown on a share card; for weather, your approximate location (rounded to about 1 km), and for a ski day its hours, sent from your phone; for the update check, your App Store country; under the Apple Developer Program Agreement</td>
             </tr>
         </table>
 
@@ -296,10 +316,6 @@
                 <td>Map tiles on the tracking page; tile requests also reveal the map area being viewed</td>
             </tr>
             <tr>
-                <td><strong>unpkg</strong></td>
-                <td>Delivers the Leaflet map library the tracking page uses</td>
-            </tr>
-            <tr>
                 <td><strong>Google Fonts</strong></td>
                 <td>Fonts on the friend-invite page</td>
             </tr>
@@ -318,10 +334,10 @@
         <p>If you are in Washington or Nevada &mdash; and, as a matter of our own policy, wherever you live &mdash; you may:</p>
 
         <ul>
-            <li><strong>Confirm</strong> whether we collect, share, or sell your consumer health data, and <strong>access</strong> it. Settings &gt; Privacy &gt; Export My Data returns your complete record &mdash; including your recent location history and the log of who has viewed your location &mdash; as a file you can save. It is generated when you ask for it, so you do not have to wait for us. You can also ask us by email. Section 6.1 of our <a href="/privacypolicy">Privacy Policy</a> lists everything the file contains. An entry stays in your log if the trip is later deleted, and if someone who viewed your location later deletes their account, the entry stays and shows a deleted account.</li>
+            <li><strong>Confirm</strong> whether we collect, share, or sell your consumer health data, and <strong>access</strong> it. Settings &gt; Privacy &gt; Your Data &amp; Rights &gt; Export My Data returns your complete record &mdash; including your recent location history and the log of who has viewed your location &mdash; as a file you can save. It is generated when you ask for it, so you do not have to wait for us. You can also ask us by email. Section 6.1 of our <a href="/privacypolicy">Privacy Policy</a> lists everything the file contains. An entry stays in your log if the trip is later deleted, and if someone who viewed your location later deletes their account, the entry stays and shows a deleted account.</li>
             <li><strong>Get the list of recipients.</strong> A list of all third parties and affiliates with whom we have shared your consumer health data, with an active email address or other online contact for each. Section 6 is that list; ask us and we will confirm it in writing for your account specifically.</li>
-            <li><strong>Withdraw consent</strong> to collection and sharing. You can do this yourself at any time: turn off Trip Live Location Sharing, end a Circle share, remove a safety contact, end a Find session, turn off "Let the group find me", cancel a meetup pin you dropped, or revoke location permission in your device's Settings. Withdrawal is not retroactive, but it stops collection and sharing going forward.</li>
-            <li><strong>Delete</strong> your consumer health data. Settings &gt; your name &gt; Delete Account deletes your account and its data immediately, and Settings &gt; Privacy &gt; Data Requests &gt; Delete My Account does the same after a 30-day grace period in which you can cancel. A few records held by other people are not deleted with your account, as Section 5 of our <a href="/privacypolicy">Privacy Policy</a> explains: an SOS you triggered on someone else's trip stays with that trip, no longer linked to you; other people's location-access logs keep their records of your views for up to 90 days; and our notification log keeps notifications to other people that name you or contain your messages for up to 30 days (a record of an overdue or SOS alert that could not be delivered, for up to 90 days). You can also ask us to delete location data specifically, without closing your account. On a verified deletion request we delete the data from our live systems and direct our processors to do the same, and we will tell you when it is done.</li>
+            <li><strong>Withdraw consent</strong> to collection and sharing. You can do this yourself at any time: turn off Trip Live Location Sharing, end a Share list share, pause or leave a circle, turn off route recording, remove a safety contact, end a Find session, turn off "Let the group find me" or "Let this circle find me", cancel a meetup pin you dropped, or revoke location permission in your device's Settings. Withdrawal is not retroactive, but it stops collection and sharing going forward.</li>
+            <li><strong>Delete</strong> your consumer health data. Delete Account, in Settings &gt; your name or in Settings &gt; Privacy &gt; Your Data &amp; Rights, deletes your account and its data immediately if you choose Delete Now, or after a 30-day grace period in which you can cancel if you choose Delete in 30 Days. A few records held by other people are not deleted with your account, as Section 5 of our <a href="/privacypolicy">Privacy Policy</a> explains: an SOS you triggered on someone else's trip stays with that trip, no longer linked to you; other people's location-access logs keep their records of your views for up to 90 days; and our notification log keeps notifications to other people that name you or contain your messages for up to 30 days (a record of an overdue or SOS alert that could not be delivered, for up to 90 days). You can also ask us to delete location data specifically, without closing your account. On a verified deletion request we delete the data from our live systems and direct our processors to do the same, and we will tell you when it is done.</li>
         </ul>
 
         <p><strong>How to ask:</strong> email <strong><a href="mailto:privacy@homeboundapp.com">privacy@homeboundapp.com</a></strong>, or write to the address in Section 9. Say what you want in your own words &mdash; there is no form.</p>
@@ -354,8 +370,12 @@
                 <td>Deleted when the trip ends (or when you finish or leave a group trip); in all cases within about 24 hours of completion and 7 days of collection</td>
             </tr>
             <tr>
-                <td>Circle / current location</td>
-                <td>Most recent point only; no longer visible once you stop sharing, and deleted about 24 hours after your last update</td>
+                <td>Share list and circle location</td>
+                <td>Most recent point only; kept while you're sharing, no longer visible once you stop, and deleted about a day after you stop</td>
+            </tr>
+            <tr>
+                <td>Saved routes</td>
+                <td>Until you delete the route, the trip, or your account</td>
             </tr>
             <tr>
                 <td>Location access log (who viewed you)</td>
@@ -375,7 +395,7 @@
             </tr>
         </table>
 
-        <p>Location is encrypted in transit, our servers check who you are before returning it through our API, the views by other users described in Section 5 are logged, and we limit each feature to the data it needs. Some real-time updates the App receives are not yet limited to each user's own data; we are rolling out per-user checks for them. Section 4 of our <a href="/privacypolicy">Privacy Policy</a> has the details, including what we do if there is a security incident.</p>
+        <p>Location is encrypted in transit, our servers check who you are before returning it through our API, the views by other users described in Section 5 are logged, and we limit each feature to the data it needs. Section 4 of our <a href="/privacypolicy">Privacy Policy</a> has the details, including what we do if there is a security incident.</p>
 
         <hr>
 
@@ -389,7 +409,7 @@
 
         <hr>
 
-        <p><em>This Consumer Health Data Privacy Policy is effective as of October 9, 2026.</em></p>
+        <p><em>This Consumer Health Data Privacy Policy is effective as of November 28, 2026.</em></p>
     </main>
 
     <footer class="site-footer">
