@@ -72,7 +72,7 @@
             display: inline-flex;
             flex-direction: column;
             align-items: flex-start;
-            background: var(--copper);
+            background: var(--copper-dark);
             color: #fff !important;
             padding: 11px 22px;
             border-radius: 12px;
@@ -80,7 +80,7 @@
             line-height: 1.2;
             transition: background 0.2s;
         }
-        .kit-btn:hover { background: var(--copper-dark); }
+        .kit-btn:hover { background: var(--copper-deep); }
         .kit-btn .big { font-size: 1.02rem; font-weight: 700; }
         .kit-btn .pre { font-size: 0.75rem; font-weight: 500; opacity: 0.9; }
 
@@ -143,9 +143,10 @@
             .kit-row { padding: 16px; }
         }
     </style>
+    <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-    <nav>
+    <nav class="site-nav" aria-label="Main">
         <a href="/" class="nav-brand">
             <img src="/assets/logo-64.png" alt="" width="30" height="30">
             <span>Homebound</span>

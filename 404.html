@@ -33,24 +33,7 @@
         }
         a { color: var(--fern); }
         a:hover { color: var(--pine); }
-        nav {
-            padding: 14px 32px;
-            border-bottom: 1px solid rgba(38, 34, 26, 0.08);
-        }
-        .nav-brand {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
-            color: var(--ink);
-        }
-        .nav-brand img { width: 30px; height: 30px; border-radius: 7px; }
-        .nav-brand span {
-            font-family: var(--display);
-            font-size: 1.15rem;
-            font-weight: 700;
-            letter-spacing: -0.01em;
-        }
+        /* The top bar: /assets/site.css */
         main {
             flex: 1;
             display: flex;
@@ -104,13 +87,19 @@
         footer { background: #1E3323; }
     </style>
     <link rel="stylesheet" href="/assets/footer.css">
+    <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-    <nav>
+    <nav class="site-nav" aria-label="Main">
         <a href="/" class="nav-brand">
             <img src="/assets/logo-64.png" alt="" width="30" height="30">
             <span>Homebound</span>
         </a>
+        <div class="nav-links">
+            <a href="/" class="nav-hide-sm">Home</a>
+            <a href="/help/">Help</a>
+            <a href="https://apps.apple.com/us/app/homebound-check-in/id6754800989" class="nav-cta">Get the app</a>
+        </div>
     </nav>
     <main>
         <div class="card">

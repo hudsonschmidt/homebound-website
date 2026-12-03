@@ -10,20 +10,27 @@
     <meta property="og:site_name" content="Homebound">
     <meta property="og:title" content="Ski and Snowboard Tracker With Safety | Homebound">
     <meta property="og:description" content="Coming December 16: Homebound will count your runs, vertical and top speed on iPhone and Apple Watch, while someone at home knows your plan.">
-    <meta property="og:image" content="https://www.homeboundapp.com/logo.png">
+    <meta property="og:image" content="https://www.homeboundapp.com/assets/share/ski.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Four skiers carving down a groomed run in the sun, kicking up spray">
     <meta property="og:url" content="https://www.homeboundapp.com/ski/">
     <meta property="og:type" content="website">
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/png" href="/favicon-48.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/assets/landing.css">
+    <link rel="stylesheet" href="/assets/footer.css">
+    <script type="application/ld+json" data-faq>
+    {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "When does ski tracking come out?", "acceptedAnswer": {"@type": "Answer", "text": "December 16, 2026, in an update to Homebound. If you already have the app, it arrives as an update."}}, {"@type": "Question", "name": "Do I need an Apple Watch?", "acceptedAnswer": {"@type": "Answer", "text": "No. Ski tracking will work on your iPhone on its own. If you have an Apple Watch, you'll see it there too."}}, {"@type": "Question", "name": "Will my safety contacts see my runs?", "acceptedAnswer": {"@type": "Answer", "text": "No. Your safety contacts get your trip plan and the updates about it, not your ski stats. Your runs stay in your History unless you choose to share them."}}, {"@type": "Question", "name": "Does Homebound replace ski patrol or backcountry gear?", "acceptedAnswer": {"@type": "Answer", "text": "No. Homebound keeps the people at home in the loop. It doesn't contact ski patrol or emergency services. Out of bounds, carry the gear and training your route calls for."}}]}
+    </script>
+    <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-    <nav>
-    <link rel="stylesheet" href="/assets/footer.css">
+    <nav class="site-nav" aria-label="Main">
         <a href="/" class="nav-brand">
             <img src="/assets/logo-64.png" alt="" width="30" height="30">
             <span>Homebound</span>
@@ -55,7 +62,13 @@
         </div>
     </section>
 
+    <figure class="hero-photo">
+        <img src="/assets/ski/ski-day-1600.jpg" srcset="/assets/ski/ski-day-800.jpg 800w, /assets/ski/ski-day-1600.jpg 1600w" sizes="(max-width: 820px) calc(100vw - 48px), 772px" width="1600" height="800" alt="Four skiers carving down a groomed run in the sun, kicking up spray" decoding="async">
+    </figure>
+
     <div class="content">
+        <div class="split">
+            <div class="split-stack">
         <section class="card">
             <h2>Your day, run by run</h2>
             <p>Start a ski or snowboard trip and Homebound will count your runs, vertical and top speed as you go, then save the whole day, run by run. It will work on your iPhone on its own, and on your Apple Watch if you wear one.</p>
@@ -65,11 +78,19 @@
             <p>A ski day is a Homebound trip like any other. You set when you'll be off the mountain, add your safety contacts, and head up. They get your plan by email, with no app needed, and they hear from Homebound when you finish.</p>
             <p>If you're not back by your return time plus your grace period, they're alerted with your plan and last known location. That part works today, on every trip. <a href="/contacts/">Here's what your contacts get.</a></p>
         </section>
+            </div>
+            <div class="phone"><img src="/assets/ski/screen-day.webp" width="460" height="999" loading="lazy" alt="A finished ski day in Homebound: the day's runs on a map of Park City Mountain, with 15,040 feet of vertical, 12 runs and a top speed of 40 miles an hour"></div>
+        </div>
+        <div class="split">
         <section class="card">
             <h2>Help on the mountain</h2>
             <p>If you need help, one tap will bring up where you are on the mountain, ready to show ski patrol.</p>
             <p class="note">Homebound doesn't contact ski patrol, 911 or any emergency service. In an emergency, call your local emergency number.</p>
         </section>
+            <div class="phone"><img src="/assets/ski/screen-patrol.webp" width="460" height="999" loading="lazy" alt="Homebound's Ski Patrol screen, with where you are on the mountain in words, your coordinates, and buttons to send an SOS, share your location or call 911"></div>
+        </div>
+        <div class="split">
+            <div class="split-stack">
         <section class="card">
             <h2>Your season</h2>
             <p>History will show your season: days, runs, vertical, top speed and resorts, with your best days and all-time totals. You'll be able to bring in past days from other ski apps or a GPX file in Settings.</p>
@@ -78,6 +99,9 @@
             <h2>Friends on the mountain</h2>
             <p>Friends who share their location with you will show up on your live ski card when they're at the same resort. You'll also be able to join the friends leaderboard to compare vertical, this week and this season, with friends who join too.</p>
         </section>
+            </div>
+            <div class="phone"><img src="/assets/ski/screen-season.webp" width="460" height="999" loading="lazy" alt="Homebound's Ski Season screen, with 4 days, 39 runs, 49,897 feet of vertical and a top speed of 40 miles an hour, above the season's best days"></div>
+        </div>
     </div>
 
     <section class="qa" aria-labelledby="qa-title">

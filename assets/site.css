@@ -1,0 +1,142 @@
+/* Shared by every page. Linked last in each page's <head>, so it wins over the page's own
+   styles. It holds the three things that have to be the same everywhere:
+     1. the colours that carry text (they must pass 4.5:1),
+     2. the top bar,
+     3. how buttons answer a press, a hover and a finger.
+   Page layout stays where it was: index.html and help/ inline, assets/landing.css for the
+   topic pages, styles.css for the legal and utility pages. */
+
+:root {
+    --cream: #F6F1E6;
+    --ink: #26221A;
+    --pine: #24492A;
+    --fern: #356B3D;
+    --muted: #5c554a;
+    /* Quiet text. 5.0:1 on cream, 5.4:1 on a card. (Was #8a8274, 3.4:1.) */
+    --faint: #6E675B;
+    /* Copper comes in three weights.
+       --copper is decoration only: rules, list markers, glows. It fails as text (3.4:1 on
+       cream) and under white text (3.8:1).
+       --copper-dark carries text on cream (4.6:1) and sits under white text (5.2:1).
+       --copper-deep is the hover for a --copper-dark fill. */
+    --copper: #B87333;
+    --copper-dark: #9C5F27;
+    --copper-deep: #85501F;
+    --display: 'Bricolage Grotesque', system-ui, sans-serif;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ---- Top bar: one bar on every page ---- */
+.site-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 58px;
+    padding: 6px 32px;
+    background: rgba(246, 241, 230, 0.92);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(38, 34, 26, 0.08);
+}
+.site-nav .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    text-decoration: none;
+    color: var(--ink);
+}
+.site-nav .nav-brand img { width: 30px; height: 30px; border-radius: 7px; }
+.site-nav .nav-brand span {
+    font-family: var(--display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+.site-nav .nav-links { display: flex; align-items: center; gap: 0.9rem; }
+/* Each link is a 44pt-tall target, however short its word is. */
+.site-nav .nav-links a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 550;
+}
+.site-nav .nav-links a:hover,
+.site-nav .nav-links a[aria-current="page"] { color: var(--ink); }
+.site-nav .nav-links a[aria-current="page"] { font-weight: 650; }
+.site-nav .nav-links a.nav-cta {
+    margin-left: 6px;
+    padding: 0 20px;
+    border-radius: 10px;
+    background: var(--copper-dark);
+    color: #fff;
+    font-size: 0.88rem;
+    font-weight: 650;
+}
+.site-nav .nav-links a.nav-cta:hover { background: var(--copper-deep); color: #fff; }
+.site-nav a:focus-visible { outline: 2px solid var(--fern); outline-offset: 2px; border-radius: 8px; }
+
+@media (max-width: 760px) {
+    .site-nav { padding: 4px 16px; }
+    .site-nav .nav-links { gap: 0.3rem; }
+    .site-nav .nav-links .nav-hide-sm,
+    .site-nav .nav-links .nav-anchor { display: none; }
+}
+
+/* ---- Buttons ----
+   Motion here is on the approved list in the project's CLAUDE.md ("Website animation"):
+   a press shrinks a button to 97% (160 ms ease-out). Everything is inside
+   prefers-reduced-motion: no-preference, so with Reduce Motion on nothing moves or scales. */
+.appstore-btn,
+.nav-cta,
+.announce-cta,
+.kit-btn,
+.btn,
+.btn-light,
+.btn-ghost {
+    -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .appstore-btn,
+    .nav-cta,
+    .announce-cta,
+    .kit-btn,
+    .btn,
+    .btn-light,
+    .btn-ghost {
+        transition: transform 160ms var(--ease-out), background-color 0.2s, border-color 0.2s, opacity 0.2s;
+    }
+    .appstore-btn:active,
+    .nav-cta:active,
+    .announce-cta:active,
+    .kit-btn:active,
+    .btn:active,
+    .btn-light:active,
+    .btn-ghost:active { transform: scale(0.97); }
+}
+/* The small first line of a two-line button ("Download on the"): full strength and 11.5px.
+   At 80% opacity and 10.9px it fell to 3.9:1 on the copper buttons. */
+.appstore-btn .pre,
+.kit-btn .pre { opacity: 1; font-size: 0.72rem; }
+
+/* Hover lifts are for a mouse only. On a touch screen :hover sticks after a tap, which
+   left chips and cards stuck in their lifted state. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .appstore-btn:hover,
+    .announce-cta:hover { transform: scale(1.03); }
+    .appstore-btn:active,
+    .announce-cta:active { transform: scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}

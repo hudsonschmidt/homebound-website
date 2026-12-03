@@ -11,14 +11,15 @@
     --fern: #356B3D;
     --moss: #4A7C52;
     --copper: #B87333;
-    --copper-dark: #9c5f27;
+    --copper-dark: #9C5F27;
+    --copper-deep: #85501F;
     /* Two gold weights, picked by background: --gold for dark grounds,
        --gold-deep for light. Kept in sync with index.html and with
        Color.hbGold's dark/light pair in the iOS app. */
     --gold: #E1B64C;
     --gold-deep: #B07D18;
     --muted: #5c554a;
-    --faint: #8a8274;
+    --faint: #6E675B;
     --card: #FDFBF5;
     --footer-green: #1E3323;
     --line: rgba(38, 34, 26, 0.09);
@@ -47,70 +48,11 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
-/* Navigation — floating cream pill */
-nav {
-    position: fixed;
-    top: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: calc(100% - 32px);
-    max-width: 700px;
-    z-index: 1000;
-    padding: 12px 24px;
-    background: rgba(253, 251, 245, 0.85);
-    backdrop-filter: blur(14px) saturate(160%);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
-    border-radius: 100px;
-    border: 1px solid rgba(38, 34, 26, 0.08);
-    box-shadow: 0 2px 12px rgba(38, 34, 26, 0.06);
-    will-change: transform;
-}
-
-nav .container {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-nav .logo {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    font-family: var(--display);
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--ink);
-    text-decoration: none;
-    letter-spacing: -0.01em;
-}
-
-nav .logo img {
-    width: 26px;
-    height: 26px;
-    border-radius: 6.5px;
-}
-
-nav .nav-links {
-    display: flex;
-    gap: 1.5rem;
-    list-style: none;
-}
-
-nav .nav-links a {
-    color: var(--muted);
-    text-decoration: none;
-    font-size: 0.9rem;
-    font-weight: 500;
-    transition: color 0.2s;
-}
-
-nav .nav-links a:hover {
-    color: var(--ink);
-}
+/* The top bar: /assets/site.css */
 
 /* Legal Document */
 .legal-document {
-    padding: 130px 24px 60px;
+    padding: 64px 24px 60px;
     max-width: 700px;
     margin: 0 auto;
 }
@@ -192,6 +134,23 @@ nav .nav-links a:hover {
     text-align: left;
 }
 
+/* Phones: a table too wide for the screen scrolls sideways in its own box,
+   so the page itself never does. Words stay whole. */
+@media (max-width: 640px) {
+    .legal-document table {
+        display: block;
+        overflow-x: auto;
+    }
+
+    .legal-document th, .legal-document td {
+        padding: 10px 12px;
+    }
+
+    .legal-document code {
+        overflow-wrap: anywhere;
+    }
+}
+
 .legal-document th {
     background: var(--card);
     font-weight: 650;
@@ -234,6 +193,52 @@ nav .nav-links a:hover {
     margin: 48px 0;
 }
 
+/* Contents list, built by /assets/legal-toc.js from the page's own h2 headings. */
+.legal-toc {
+    margin: -20px 0 44px;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius-md);
+}
+.legal-toc summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 0 20px;
+    font-weight: 650;
+    color: var(--ink);
+    cursor: pointer;
+    list-style: none;
+}
+.legal-toc summary::-webkit-details-marker { display: none; }
+.legal-toc summary::after { content: '▾'; color: var(--faint); font-size: 0.85rem; }
+.legal-toc[open] summary::after { content: '▴'; }
+.legal-toc summary:focus-visible { outline: 2px solid var(--fern); outline-offset: 2px; border-radius: var(--radius-md); }
+.legal-toc ol {
+    list-style: none;
+    margin: 0;
+    padding: 0 20px 14px;
+    columns: 2;
+    column-gap: 28px;
+}
+.legal-toc li { break-inside: avoid; margin: 0; }
+.legal-toc a {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    color: var(--fern);
+    text-decoration: none;
+    font-size: 0.93rem;
+    line-height: 1.3;
+}
+.legal-toc a:hover { color: var(--pine); text-decoration: underline; }
+.legal-document h2 { scroll-margin-top: 78px; }
+@media (max-width: 640px) {
+    .legal-toc ol { columns: 1; }
+    .legal-toc a { min-height: 44px; }
+}
+
 /* Footer — mountain ridge into dark green */
 /* What's inside the footer: /assets/footer.css (imported at the top) */
 footer {
@@ -261,21 +266,7 @@ footer::before {
 }
 
 @media (max-width: 768px) {
-    nav {
-        top: 12px;
-        width: calc(100% - 24px);
-        padding: 10px 20px;
-    }
-
-    nav .nav-links {
-        gap: 1rem;
-    }
-
-    nav .nav-links a {
-        font-size: 0.85rem;
-    }
-
     .legal-document {
-        padding-top: 110px;
+        padding-top: 44px;
     }
 }

@@ -24,9 +24,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/assets/landing.css">
     <link rel="stylesheet" href="/assets/footer.css">
+    <script type="application/ld+json" data-faq>
+    {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do I need to download Homebound?", "acceptedAnswer": {"@type": "Answer", "text": "No. Safety contacts get everything by email, and the trip page opens in any browser. If you'd like to follow their trips in the app too, you can get Homebound and add them as a friend."}}, {"@type": "Question", "name": "They missed a check-in. Will I get an alert?", "acceptedAnswer": {"@type": "Answer", "text": "No. A missed check-in on its own doesn't send an alert. Homebound alerts you only if they haven't checked out by the time in the emails."}}, {"@type": "Question", "name": "Can I see where they are right now?", "acceptedAnswer": {"@type": "Answer", "text": "The trip page shows their last check-in, or their destination if they haven't checked in yet. If the trip goes overdue while they're sharing live location, it also shows their live position."}}, {"@type": "Question", "name": "Does Homebound call 911 for them?", "acceptedAnswer": {"@type": "Answer", "text": "No. Homebound alerts their safety contacts only. If you think someone is in danger, call 911 or your local emergency number."}}, {"@type": "Question", "name": "Can I stop these emails?", "acceptedAnswer": {"@type": "Answer", "text": "They come because they listed you on a trip. If you'd rather not be their safety contact, tell them and they can remove you. You can also write to support@homeboundapp.com."}}]}
+    </script>
+    <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-    <nav>
+    <nav class="site-nav" aria-label="Main">
         <a href="/" class="nav-brand">
             <img src="/assets/logo-64.png" alt="" width="30" height="30">
             <span>Homebound</span>
@@ -49,10 +53,7 @@
             <h1>Someone added you as their safety contact.</h1>
             <p class="hero-sub">It means they trust you. They're sharing a trip plan with you: where they're going and when they expect to be back. You don't need the app or an account. Everything comes by email.</p>
             <div class="cta-row">
-                <a href="https://apps.apple.com/us/app/homebound-check-in/id6754800989" class="appstore-btn">
-                    <span class="pre">Download on the</span>
-                    <span class="big">App Store</span>
-                </a>
+                <a href="#not-back-on-time" class="appstore-btn plain">If they're not back on time</a>
                 <div class="cta-note">Nothing to install.<br>Emails and a web page only.</div>
             </div>
         </div>
@@ -66,12 +67,12 @@
             <p>The “expected back by” time in the emails is when Homebound will alert you if they haven't checked out.</p>
         </section>
         <section class="card">
-            <h2>If they're not back on time</h2>
+            <h2 id="not-back-on-time">If they're not back on time</h2>
             <p>If they haven't marked themselves safe by then, you'll get an email with “URGENT” and their name in the subject. It has their trip plan: the activity, where they started and where they were headed, their notes, and the last location Homebound has for them, if they checked in.</p>
             <p>If they were sharing their live location, the Follow This Trip page will also show where they are and their recent trail.</p>
         </section>
         <section class="card">
-            <h2>What to do</h2>
+            <h2 id="what-to-do">What to do</h2>
             <ol>
                 <li>Try to reach them first. Call or message them, or someone they're with.</li>
                 <li>Open the Follow This Trip page from the email for their latest check-in or location.</li>

@@ -36,7 +36,8 @@
             --fern: #356B3D;
             --moss: #4A7C52;
             --copper: #B87333;
-            --copper-dark: #9c5f27;
+            --copper-dark: #9C5F27;
+            --copper-deep: #85501F;
             /* Gold comes in two weights, picked by the background behind it.
                --gold is the dark-ground weight (5.3:1 on --pine); --gold-deep
                is the light-ground weight (3.4:1 on cream). Using either on the
@@ -46,7 +47,7 @@
             --gold-deep: #B07D18;
             --sun: #E9A83A;
             --muted: #5c554a;
-            --faint: #8a8274;
+            --faint: #6E675B;
             --card: #FDFBF5;
             --footer-green: #1E3323;
             --display: 'Bricolage Grotesque', system-ui, sans-serif;
@@ -64,51 +65,7 @@
         a { color: var(--fern); }
         a:hover { color: var(--pine); }
 
-        nav {
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            background: rgba(246, 241, 230, 0.92);
-            -webkit-backdrop-filter: blur(10px);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(38, 34, 26, 0.08);
-            padding: 14px 32px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .nav-brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
-            color: var(--ink);
-        }
-        .nav-brand img { width: 30px; height: 30px; border-radius: 7px; }
-        .nav-brand span {
-            font-family: var(--display);
-            font-size: 1.15rem;
-            font-weight: 700;
-            letter-spacing: -0.01em;
-        }
-        .nav-links { display: flex; align-items: center; gap: 1.6rem; }
-        .nav-links a {
-            color: var(--muted);
-            text-decoration: none;
-            font-size: 0.9rem;
-            font-weight: 550;
-        }
-        .nav-links a:hover { color: var(--ink); }
-        .nav-cta {
-            background: var(--copper);
-            color: #fff !important;
-            padding: 9px 20px;
-            border-radius: 10px;
-            font-size: 0.88rem;
-            font-weight: 650;
-            transition: background 0.2s;
-        }
-        .nav-cta:hover { background: var(--copper-dark); }
+        /* The top bar: /assets/site.css */
 
         .hero { position: relative; text-align: center; padding: 84px 0 0; }
         .hero-sun {
@@ -176,7 +133,7 @@
             line-height: 1.15;
             transition: transform 0.2s, background 0.2s;
         }
-        .appstore-btn:hover { transform: scale(1.03); background: #1c3a21; }
+        .appstore-btn:hover { background: #1c3a21; }
         .appstore-btn .pre { font-size: 0.68rem; font-weight: 500; opacity: 0.8; }
         .appstore-btn .big { font-size: 1.28rem; font-weight: 700; letter-spacing: -0.01em; }
         .hero-cta-note { text-align: left; font-size: 0.85rem; color: var(--faint); line-height: 1.45; }
@@ -249,7 +206,11 @@
             font-weight: 550;
             transition: transform 0.2s;
         }
-        .chip:hover { transform: translateY(-4px); }
+        /* Three chips are links to their own pages. Only those answer a hover. */
+        a.chip { text-decoration: none; border-color: rgba(220, 234, 223, 0.5); }
+        a.chip:hover { color: #fff; border-color: rgba(220, 234, 223, 0.85); }
+        a.chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+        @media (pointer: coarse) { a.chip { min-height: 44px; } }
         .chip-more { color: rgba(220, 234, 223, 0.75); border-style: dashed; }
 
         .founder { max-width: 860px; margin: 0 auto; padding: 96px 24px 10px; }
@@ -260,12 +221,29 @@
             padding: 44px 48px;
             position: relative;
             box-shadow: 0 24px 60px rgba(36, 73, 42, 0.08);
+            /* the quote and its byline on the left, a photo print on the right */
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            column-gap: 44px;
+            align-items: center;
+        }
+        .founder-quote, .founder-meta { grid-column: 1; }
+        .founder-photo { grid-column: 2; grid-row: 1 / span 2; }
+        .founder-photo img {
+            display: block;
+            width: 168px;
+            height: 224px;
+            object-fit: cover;
+            border: 6px solid var(--cream);
+            border-radius: 16px;
+            box-shadow: 0 16px 38px rgba(36, 73, 42, 0.2);
+            transform: rotate(3deg);
         }
         .founder-tag {
             position: absolute;
             top: -16px;
             left: 44px;
-            background: var(--copper);
+            background: var(--copper-dark);
             color: #fff;
             font-size: 0.75rem;
             font-weight: 700;
@@ -308,7 +286,7 @@
             font-weight: 700;
             letter-spacing: 0.1em;
             text-transform: uppercase;
-            color: var(--copper);
+            color: var(--copper-dark);
             margin-bottom: 10px;
         }
         h2 {
@@ -369,7 +347,7 @@
             border-bottom: 0;
         }
         .how-note { text-align: center; font-size: 0.92rem; color: var(--faint); margin-top: 26px; }
-        .how-note strong { color: var(--copper); font-weight: 650; }
+        .how-note strong { color: var(--copper-dark); font-weight: 650; }
 
         .everyday { max-width: 1080px; margin: 0 auto; padding: 96px 24px 20px; }
         .everyday-grid {
@@ -392,7 +370,10 @@
             padding: 24px 22px;
             transition: transform 0.2s;
         }
-        .scenario:hover { transform: translateY(-4px); }
+        a.scenario { display: block; color: inherit; text-decoration: none; }
+        a.scenario:hover { color: inherit; border-color: rgba(38, 34, 26, 0.2); }
+        a.scenario:focus-visible { outline: 2px solid var(--fern); outline-offset: 2px; }
+        .scenario .more { display: block; margin-top: 10px; font-size: 0.84rem; font-weight: 650; color: var(--fern); }
         .scenario .icon { font-size: 1.5rem; margin-bottom: 10px; }
         .scenario h3 {
             font-family: var(--display);
@@ -454,7 +435,7 @@
         }
         .review .stars { color: var(--gold); letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 14px; }
         .review p { font-size: 0.98rem; line-height: 1.65; color: var(--cream); margin-bottom: 18px; }
-        .review cite { margin-top: auto; font-size: 0.8rem; color: rgba(246, 241, 230, 0.55); font-style: normal; }
+        .review cite { margin-top: auto; font-size: 0.8rem; color: rgba(246, 241, 230, 0.75); font-style: normal; }
 
         .review-controls {
             display: none;
@@ -486,7 +467,7 @@
         .review-dots { display: flex; gap: 2px; }
         .review-dot {
             position: relative;
-            width: 22px;
+            width: 28px;
             height: 44px;
             padding: 0;
             border: 0;
@@ -560,7 +541,7 @@
             text-decoration: none;
             transition: transform 0.2s, background 0.2s;
         }
-        .announce-cta:hover { transform: scale(1.03); background: #f2b64c; }
+        .announce-cta:hover { background: #f2b64c; }
         .photo-stack {
             position: relative;
             width: 250px;
@@ -596,11 +577,11 @@
             line-height: 1.6;
         }
         .final-cta .appstore-btn {
-            background: var(--copper);
+            background: var(--copper-dark);
             color: #fff !important;
             box-shadow: 0 14px 40px rgba(184, 115, 51, 0.35);
         }
-        .final-cta .appstore-btn:hover { background: var(--copper); }
+        .final-cta .appstore-btn:hover { background: var(--copper-deep); }
 
         .footer-ridge { height: 120px; position: relative; }
         .footer-ridge div {
@@ -615,9 +596,35 @@
         /* What's inside the footer: /assets/footer.css */
         footer { background: var(--footer-green); }
 
+        /* Motion. Approved 2026-12-03 (CLAUDE.md, "Website animation"); none of it runs
+           under Reduce Motion.
+           1. Hero entrance, once on load: the headline, the text, the button and the phone
+              fade up 8px, 400 ms each, 60 ms apart.
+           2. Linked chips and the linked scenario card lift 4px under a mouse.
+           3. The two ski photos fan apart a few degrees under a mouse (200 ms). */
+        @media (prefers-reduced-motion: no-preference) {
+            @keyframes hero-rise {
+                from { opacity: 0; translate: 0 8px; }
+                to { opacity: 1; translate: 0 0; }
+            }
+            .hero h1,
+            .hero .hero-sub,
+            .hero .hero-cta-row,
+            .hero .hero-phone { animation: hero-rise 400ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+            .hero .hero-sub { animation-delay: 60ms; }
+            .hero .hero-cta-row { animation-delay: 120ms; }
+            .hero .hero-phone { animation-delay: 180ms; }
+        }
+        @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+            a.chip:hover,
+            a.scenario:hover { transform: translateY(-4px); }
+            .photo-stack img { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+            .photo-stack:hover .photo-back { transform: rotate(-11deg) translateX(-8px); }
+            .photo-stack:hover .photo-front { transform: rotate(7deg) translateX(8px); }
+        }
         @media (prefers-reduced-motion: reduce) {
             html { scroll-behavior: auto; }
-            * { transition: none !important; }
+            * { transition: none !important; animation: none !important; }
         }
         @media (max-width: 900px) {
             .triptych { grid-template-columns: 1fr; }
@@ -626,20 +633,27 @@
             .announce-card { grid-template-columns: 1fr; padding: 44px 32px; }
             .photo-stack { margin: 0 auto; }
         }
-        @media (max-width: 760px) {
-            .nav-links .nav-anchor { display: none; }
-            nav { padding: 12px 20px; }
-        }
         @media (max-width: 680px) {
-            .hero > .hero-sun { width: 52px; height: 52px; top: 36px; right: 5%; }
+            /* small, and above the rating pill instead of on top of it */
+            .hero > .hero-sun { width: 40px; height: 40px; top: 22px; right: 7%; }
         }
         @media (max-width: 640px) {
             /* one card at a time, with the next one peeking to hint the swipe */
             .review { flex-basis: 86%; }
+            /* each card as tall as its own review, not as tall as the longest */
+            .review-track { align-items: flex-start; }
+            /* the founder's photo becomes a small round picture beside his name */
+            .founder-card { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+            .founder-quote { grid-column: 1 / -1; }
+            .founder-photo { grid-column: 1; grid-row: 2; }
+            .founder-meta { grid-column: 2; grid-row: 2; }
+            .founder-photo img { width: 56px; height: 56px; border-width: 3px; border-radius: 50%; box-shadow: none; transform: none; }
         }
         @media (max-width: 560px) {
-            .hero-stats { flex-wrap: wrap; gap: 18px; }
+            /* three stats in one row, so "25+ activities" doesn't drop to a row of its own */
+            .hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
             .hero-stat-divider { display: none; }
+            .hero .spark { display: none; }
             .mountains { height: 560px; }
             .hero-phone { width: 260px; }
             .scenario-grid { grid-template-columns: 1fr; }
@@ -648,9 +662,10 @@
         }
     </style>
     <link rel="stylesheet" href="/assets/footer.css">
+    <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-    <nav>
+    <nav class="site-nav" aria-label="Main">
         <a href="/" class="nav-brand">
             <img src="/assets/logo-64.png" alt="" width="30" height="30">
             <span>Homebound</span>
@@ -664,6 +679,7 @@
         </div>
     </nav>
 
+    <main>
     <section class="hero" id="top">
         <div class="hero-sun" aria-hidden="true"></div>
         <div class="spark" style="top:150px;left:14%;font-size:14px" aria-hidden="true">✦</div>
@@ -693,14 +709,14 @@
             <div class="ridge ridge-mid" aria-hidden="true"></div>
             <div class="ridge ridge-front" aria-hidden="true"></div>
             <div class="hero-phone">
-                <img src="assets/sm/01.png" width="644" height="1399" fetchpriority="high" alt="Homebound home screen showing an active trip with a countdown to the return time, a Check In button with a camera button beside it, I'm Safe, Extend trip and Trip details, and an Emergency SOS bar">
+                <img src="assets/sm/01.webp" width="644" height="1399" fetchpriority="high" alt="Homebound home screen showing an active trip with a countdown to the return time, a Check In button with a camera button beside it, I'm Safe, Extend trip and Trip details, and an Emergency SOS bar">
             </div>
         </div>
     </section>
 
     <section class="chip-band" aria-label="Activities">
         <div class="chip-band-inner">
-            <div class="chip"><span>🥾</span>Hiking</div>
+            <a class="chip" href="/solo-hiking/"><span aria-hidden="true">🥾</span>Hiking</a>
             <div class="chip"><span>🧗</span>Climbing</div>
             <div class="chip"><span>🏃</span>Trail runs</div>
             <div class="chip"><span>🚴</span>Cycling</div>
@@ -708,8 +724,8 @@
             <div class="chip"><span>🎒</span>Backpacking</div>
             <div class="chip"><span>🤿</span>Diving</div>
             <div class="chip"><span>🛶</span>Kayaking</div>
-            <div class="chip"><span>⛷️</span>Skiing</div>
-            <div class="chip"><span>🚶</span>Walks home</div>
+            <a class="chip" href="/ski/"><span aria-hidden="true">⛷️</span>Skiing</a>
+            <a class="chip" href="/walk-home/"><span aria-hidden="true">🚶</span>Walks home</a>
             <div class="chip"><span>🐕</span>Dog walks</div>
             <div class="chip"><span>🎶</span>Concerts</div>
             <div class="chip"><span>🍻</span>Nights out</div>
@@ -722,6 +738,10 @@
         <div class="founder-card">
             <div class="founder-tag">Why Homebound exists</div>
             <p class="founder-quote">"It came from a desire to put my mom's mind at ease when I'm out doing outdoor things. A 10-second check-in can become a lifesaving signal."</p>
+            <picture class="founder-photo">
+                <source media="(max-width: 640px)" srcset="assets/photos/founder-face.jpg" width="160" height="160">
+                <img src="assets/photos/founder-trail.jpg" width="480" height="640" loading="lazy" alt="Hudson Schmidt on a forest trail, smiling, with a backpack on and a camera at his hip">
+            </picture>
             <div class="founder-meta">
                 <div class="founder-name"><strong>Hudson Schmidt</strong> · founder, Park City, Utah</div>
                 <div class="founder-press">As featured in <a href="https://townlift.com/2026/07/park-city-native-launches-homebound-a-safety-app-built-for-the-people-who-head-outside/" target="_blank" rel="noopener">TownLift</a>: "a safety app built for the people who head outside" ↗</div>
@@ -748,7 +768,7 @@
                     </ul>
                 </div>
                 <div class="phase-shot">
-                    <div class="phone-top"><img src="assets/sm/06.png" width="460" height="999" loading="lazy" alt="Start a trip screen with one-tap Quick Trips and options to plan a solo or group trip"></div>
+                    <div class="phone-top"><img src="assets/sm/06.webp" width="460" height="999" loading="lazy" alt="Start a trip screen with one-tap Quick Trips and options to plan a solo or group trip"></div>
                 </div>
             </div>
             <div class="phase-card">
@@ -764,7 +784,7 @@
                     </ul>
                 </div>
                 <div class="phase-shot">
-                    <div class="phone-top"><img src="assets/sm/04.png" width="460" height="999" loading="lazy" alt="Trip details screen with everyone's live locations and trails on one map, a meetup spot, check-in pins, and location sharing turned on"></div>
+                    <div class="phone-top"><img src="assets/sm/04.webp" width="460" height="999" loading="lazy" alt="Trip details screen with everyone's live locations and trails on one map, a meetup spot, check-in pins, and location sharing turned on"></div>
                 </div>
             </div>
             <div class="phase-card">
@@ -780,7 +800,7 @@
                     </ul>
                 </div>
                 <div class="phase-shot">
-                    <div class="phone-top"><img src="assets/sm/09.png" width="460" height="999" loading="lazy" alt="Trip history with adventure stats and a safety score of 100"></div>
+                    <div class="phone-top"><img src="assets/sm/09.webp" width="460" height="999" loading="lazy" alt="Trip history with adventure stats and a safety score of 100"></div>
                 </div>
             </div>
         </div>
@@ -796,11 +816,12 @@
                 <p class="fine">One-tap presets · start from widgets, Siri &amp; Shortcuts · automatic ETAs</p>
             </div>
             <div class="scenario-grid">
-                <div class="scenario tan">
-                    <div class="icon">🌙</div>
+                <a class="scenario tan" href="/walk-home/">
+                    <div class="icon" aria-hidden="true">🌙</div>
                     <h3>The walk home</h3>
                     <p>Late library night? Set a 20-minute trip. Your roommate knows if you don't make it back.</p>
-                </div>
+                    <span class="more">More on walking home →</span>
+                </a>
                 <div class="scenario sand">
                     <div class="icon">🍻</div>
                     <h3>The night out</h3>
@@ -891,6 +912,7 @@
             <span class="big">App Store</span>
         </a>
     </section>
+    </main>
 
     <div class="footer-ridge" aria-hidden="true"><div></div></div>
     <footer class="site-footer">
