@@ -206,8 +206,34 @@ h1 {
     box-shadow: 0 14px 40px rgba(184, 115, 51, 0.35);
 }
 .final-cta .appstore-btn:hover { background: var(--copper-deep); }
-.more-links { margin-top: 26px; font-size: 0.92rem; color: var(--faint); }
-.more-links a { font-weight: 600; }
+/* "More from Homebound": a labelled row of pill links, set well below the App Store button. */
+.more-links { display: block; max-width: 640px; margin: 60px auto 0; }
+.more-links .more-label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--copper-dark);
+    margin-bottom: 14px;
+}
+.more-links ul { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.more-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1.5px solid var(--line);
+    border-radius: 100px;
+    background: var(--card);
+    color: var(--pine);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.2s, background 0.2s;
+}
+.more-links a:hover { border-color: var(--moss); color: var(--pine); }
+.more-links a:focus-visible { outline: 2px solid var(--fern); outline-offset: 2px; }
 
 .footer-ridge { height: 110px; position: relative; }
 .footer-ridge div {
