@@ -33,7 +33,9 @@ Sources and credits:
 - Ski area records from [Skimap.org](https://skimap.org), via OpenSkiData (the `sm-` areas,
   and the names and websites of many others).
 - Elevations © [Mapterhorn](https://mapterhorn.com/attribution), via OpenSkiData (lift
-  `bottom_alt` / `top_alt`, area `min_alt` / `max_alt`).
+  `bottom_alt` / `top_alt`, area `min_alt` / `max_alt`). The script also asks Mapterhorn's
+  tile server which terrain tiles exist, to say how good a lift's heights are (see
+  [Lift heights](#lift-heights)); it downloads no tile.
 - Places from [Who's On First](https://whosonfirst.org), which OpenSkiData uses to
   locate ski areas.
 
@@ -54,6 +56,72 @@ The better fix is upstream: edit the area's `name` in OpenStreetMap (for Park Ci
 [918681867](https://www.openstreetmap.org/way/918681867), the area tagged
 `wikidata=Q3821979`; keep the old name as `old_name`). Once OpenSkiData carries the new
 name, remove the entry here.
+
+### Lift heights
+
+A lift's `bottom_alt` and `top_alt` are terrain heights: OpenSkiData samples Mapterhorn's
+terrain under the two ends of the lift's line. Homebound uses the rise between them to
+correct a ski day's barometer altitude, so each lift also says how far its two heights can
+be trusted, in `alt_q`. The first row that applies wins:
+
+| `alt_q` | When |
+|---|---|
+| `bad` | The lift is in `LIFT_ALT_EXCLUDE` (below). |
+| `override` | The lift is in `LIFT_ALT_OVERRIDES` (below): its heights come from that table, not from the terrain. |
+| `bad` | A height is missing. Or the lift is a `funicular` or a `railway`: they run in tunnels and cuttings, so the terrain over the line isn't the track. Or it is a chair or cabin (`chair_lift`, `gondola`, `cable_car`, `mixed_lift`) more than 300 m long that rises less than 10 m: a transfer between base areas. Or it rises more than 0.8 m per metre of straight-line distance between its ends (about 39°): a line end or a height is wrong. |
+| `fine` | Mapterhorn has a zoom 14 terrain tile under both stations: terrain data finer than about 5 m. |
+| `medium` | Under the coarser station the finest tile is zoom 13: about 10 m. |
+| `coarse` | Under the coarser station there is no zoom 14 or zoom 13 tile: only the worldwide 30 m model, which reads a lift's rise a little short. |
+| `null` | Not rated: the tile server gave no answer for a station in this build. The next build asks again. |
+
+Homebound trusts `fine` and `override` only. A reader should treat `null`, a missing
+`alt_q` (files from before builder 3) and any value it doesn't know as "don't rely on the
+heights".
+
+**How the terrain is checked.** For each station the script works out the zoom 14 map tile
+that holds it (the usual `z/x/y` numbering) and sends one `HEAD` request for
+`https://tiles.mapterhorn.com/14/{x}/{y}.webp`. `200` means Mapterhorn has terrain that
+fine there, `404` that it doesn't. After a `404` it asks the same about the zoom 13 tile
+above it. No tile is downloaded.
+
+- Each tile is asked about once. The answers are kept in a small JSON file (`--tile-cache`,
+  by default `skidata/.tile-cache.json`); the workflow carries it from one run to the next
+  with `actions/cache`. The first build asks about some 30,000 tiles, eight at a time;
+  later builds ask only about tiles they haven't seen.
+- An answer that is neither `200` nor `404` is tried three times. Then the lift is left
+  unrated (`null`) for this build and the tile is asked about again in the next one.
+- After 100 tiles without an answer the script stops asking. An upload is refused when
+  more than 2% of the lifts that need the terrain check are unrated (exit code `3`), so a
+  build made while the tile server is down doesn't publish lifts as unrated one week and
+  rated the next.
+- A tile found missing is not asked about again. When Mapterhorn adds finer terrain
+  somewhere, delete the cache (GitHub: Actions → Caches → the `ski-tile-cache-…` entries;
+  locally, the file) and the next build asks about every tile again.
+
+**Overrides and exclusions.** Two tables in `build_bundles.py`, keyed by the lift's
+`osm_id`, so they apply in every bundle the lift is in:
+
+- `LIFT_ALT_OVERRIDES = {"w123": (bottom_m, top_m, "source, date")}` replaces the two
+  heights. They go on the line after it has been oriented (Method, step 6), bottom first.
+- `LIFT_ALT_EXCLUDE = {"w456": "reason"}` marks the lift `bad` and leaves its heights as
+  the source has them.
+
+Overrides:
+
+| Lift | Area | Terrain heights | Published as | Source |
+|---|---|---|---|---|
+| *none yet* | | | | |
+
+Exclusions:
+
+| Lift | Area | Why |
+|---|---|---|
+| `w10159691` Town Lift | Park City Mountain (`wd-Q3821979`) | published vertical rise 1,232 ft (Lift Blog lift database, read 2026-12-04) against 1,177 ft mapped; which station is off is not known |
+
+The better fix is upstream, after which the entry can go. A line end drawn in the wrong
+place is fixed in the lift's OpenStreetMap geometry (changing its `ele` tag does nothing:
+OpenSkiData samples the terrain, it doesn't read the tag). Wrong terrain is reported to
+[Mapterhorn](https://mapterhorn.com).
 
 ## Method
 
@@ -83,7 +151,11 @@ Every Monday at 09:00 UTC (and when run by hand):
 6. **Orient lifts.** OpenStreetMap draws lifts in the direction of travel. If a lift's
    first point is at least 5 m higher than its last, the line is reversed, so `geom`
    runs bottom → top.
-7. **Hull.** Each area gets an outline used to detect which resort a route is in:
+7. **Rate lift heights.** Each lift gets an `alt_q` that says how far its two station
+   heights can be trusted: from the override and exclusion tables, from a few rules about
+   the lift itself, and otherwise from how fine Mapterhorn's terrain data is under its
+   stations (see [Lift heights](#lift-heights)).
+8. **Hull.** Each area gets an outline used to detect which resort a route is in:
    - its own polygon from OpenSkiData, when that polygon holds at least 90% of the area's
      run and lift vertices;
    - that polygon **joined with** the convex hull of its runs and lifts buffered 300 m,
@@ -92,12 +164,12 @@ Every Monday at 09:00 UTC (and when run by hand):
    - the convex hull of its runs and lifts buffered 300 m, when it has no polygon.
 
    The bundle's hull is simplified at 5 m and the index's at 50 m.
-8. **Key** each area with a stable id (below). OpenSkiData's own `feature_id`s are content
+9. **Key** each area with a stable id (below). OpenSkiData's own `feature_id`s are content
    hashes that change every build, so they never appear in the output. An area listed
    under [Display names](#display-names) takes its display name.
-9. **Write** `v1/areas/{key}.json` for each area whose content hash changed (or that is
-   missing), then `v1/index.json`, then `v1/build.json` last. A run that fails halfway
-   leaves the old `build.json`, so the next run retries everything.
+10. **Write** `v1/areas/{key}.json` for each area whose content hash changed (or that is
+    missing), then `v1/index.json`, then `v1/build.json` last. A run that fails halfway
+    leaves the old `build.json`, so the next run retries everything.
 
 ## Files
 
@@ -142,8 +214,9 @@ Superski, is 92 KB. The index is 1.28 MB (0.61 MB gzipped). Park City Mountain
 - **Nullable** fields are marked `?`. Absent data is `null`, never an empty string.
 - **Forward compatibility:** new fields may be added to version 1. Readers must ignore
   fields and enum values they don't know (treat an unknown `difficulty` as unknown, an
-  unknown `color` as `grey`, an unknown lift `type` as a generic lift). A breaking change
-  gets a new `v2/` prefix while `v1/` stays up.
+  unknown `color` as `grey`, an unknown lift `type` as a generic lift, an unknown or
+  missing lift `alt_q` as unrated). A breaking change gets a new `v2/` prefix while `v1/`
+  stays up.
 
 ### Area keys
 
@@ -219,7 +292,7 @@ area holding the most points, then the smaller hull).
   ],
   "lifts": [
     {"osm_id": "w10159691", "name": "Town Lift", "type": "chair_lift", "geom": "<polyline>",
-     "bottom_alt": 2131.2, "top_alt": 2489.9}
+     "bottom_alt": 2131.2, "top_alt": 2489.9, "alt_q": "bad"}
   ],
   "license": "ODbL-1.0",
   "attribution": "Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who's On First, © Mapterhorn"
@@ -280,6 +353,7 @@ In North America `expert` is the double black diamond; tell it apart from `advan
 | `geom` | string | The lift as a polyline, simplified at 5 m, running **bottom → top** (see Method, step 6). |
 | `bottom_alt` | number? | Elevation of `geom`'s first point, metres. |
 | `top_alt` | number? | Elevation of `geom`'s last point, metres. On a nearly flat lift (a magic carpet) it can be a little lower than `bottom_alt`, because a difference under 5 m doesn't reverse the line. |
+| `alt_q` | string? | How far `bottom_alt` and `top_alt` can be trusted: `fine`, `medium`, `coarse`, `bad` or `override` (see [Lift heights](#lift-heights)). `null` when the lift couldn't be rated in this build. New in builder 3: older files have no `alt_q`. |
 
 ### `v1/build.json`
 
@@ -325,12 +399,21 @@ R2_ACCOUNT_ID=… R2_SKI_ACCESS_KEY_ID=… R2_SKI_SECRET_ACCESS_KEY=… R2_SKI_B
 | `--only KEY` | Builds one area and prints its counts; no index. Can't be combined with `--upload`. |
 | `--force` | Builds even when OpenSkiData's build hasn't changed. |
 | `--allow-shrink` | Publishes even when the index would lose more than 20% of its areas. |
+| `--tile-cache PATH` | Where the terrain check's answers are kept between runs (default `skidata/.tile-cache.json`, which git ignores). See [Lift heights](#lift-heights). |
+| `--no-probe` | Sends nothing to Mapterhorn. Lift heights are rated from the tile cache alone, and the rest get `alt_q: null`. |
+| `--allow-unrated` | Uploads even when more than 2% of the lifts that need the terrain check couldn't be rated. |
 
 `--out` and `--upload` can be combined. Exit codes: `0` done (or nothing to do), `1` an
 unexpected error (including missing R2 variables), `2` the GeoPackage isn't shaped as
-expected, `3` a publish check refused.
+expected, `3` a publish check refused (the index would shrink too much, or too many lift
+heights are unrated).
 
-Tests run on a small GeoPackage the tests write themselves, with no network:
+A full build asks Mapterhorn about every terrain tile it hasn't asked about before: some
+30,000 `HEAD` requests the first time on a machine, only new tiles after that. `--only KEY`
+asks only about that area's lifts, and `--no-probe` asks nothing.
+
+Tests run on a small GeoPackage the tests write themselves, with no network (a stand-in
+answers for the tile server):
 
 ```sh
 pip install -r skidata/requirements.txt pytest

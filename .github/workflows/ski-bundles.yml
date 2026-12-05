@@ -26,7 +26,10 @@ jobs:
   build:
     if: github.repository == 'hudsonschmidt/homebound-website'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 90 minutes for the first run of builder 3, which asks Mapterhorn's tile server about
+    # some 30,000 terrain tiles (skidata/README.md, "Lift heights"). Later runs ask only
+    # about tiles they haven't seen, unless the cache below was lost.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,7 +47,20 @@ jobs:
       - name: Test
         run: python -m pytest skidata/tests -q
 
+      # Which Mapterhorn terrain tiles exist, as earlier runs found out, so each tile is
+      # asked about once. A saved cache can't be changed, so every run saves a new one
+      # under its own key and restores the newest. Restore and save are separate steps so
+      # that a run that fails or runs out of time still keeps what it learned.
+      - name: Restore the terrain tile cache
+        uses: actions/cache/restore@v4
+        with:
+          path: skidata/.tile-cache.json
+          key: ski-tile-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ski-tile-cache-
+
       - name: Build and upload
+        # Shorter than the job's limit, so the cache is still saved if this step runs out.
+        timeout-minutes: 80
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_SKI_ACCESS_KEY_ID: ${{ secrets.R2_SKI_ACCESS_KEY_ID }}
@@ -52,6 +68,13 @@ jobs:
           R2_SKI_BUCKET: ${{ secrets.R2_SKI_BUCKET }}
           FORCE: ${{ inputs.force && 'true' || 'false' }}
         run: |
-          args=(--upload)
+          args=(--upload --tile-cache skidata/.tile-cache.json)
           if [ "$FORCE" = "true" ]; then args+=(--force); fi
           python skidata/build_bundles.py "${args[@]}"
+
+      - name: Save the terrain tile cache
+        if: always() && hashFiles('skidata/.tile-cache.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: skidata/.tile-cache.json
+          key: ski-tile-cache-${{ github.run_id }}-${{ github.run_attempt }}

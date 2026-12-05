@@ -48,7 +48,7 @@
 
     <main class="legal-document">
         <h1>Ski Trail Data</h1>
-        <p class="last-updated">Last Updated: November 15, 2026</p>
+        <p class="last-updated">Last Updated: December 4, 2026</p>
 
         <p>Homebound's ski mode names the runs and lifts you ride and draws the resort's trail map under your route. It does this with small per-resort files ("bundles") built from <a href="https://openskidata.org">OpenSkiData</a>, the processed OpenStreetMap ski data behind <a href="https://openskimap.org">OpenSkiMap.org</a>. This page and the script it links to are the complete method that builds them.</p>
 
@@ -72,7 +72,7 @@
         <ul>
             <li>Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) and <a href="https://openskimap.org">OpenSkiMap.org</a> / OpenSkiData.</li>
             <li>Ski area records from <a href="https://skimap.org">Skimap.org</a>, via OpenSkiData (the <code>sm-</code> areas, and the names and websites of many others).</li>
-            <li>Elevations &copy; <a href="https://mapterhorn.com/attribution">Mapterhorn</a>, via OpenSkiData (lift <code>bottom_alt</code> / <code>top_alt</code>, area <code>min_alt</code> / <code>max_alt</code>).</li>
+            <li>Elevations &copy; <a href="https://mapterhorn.com/attribution">Mapterhorn</a>, via OpenSkiData (lift <code>bottom_alt</code> / <code>top_alt</code>, area <code>min_alt</code> / <code>max_alt</code>). The script also asks Mapterhorn's tile server which terrain tiles exist, to say how good a lift's heights are (see <a href="#lift-heights">Lift heights</a>); it downloads no tile.</li>
             <li>Places from <a href="https://whosonfirst.org">Who's On First</a>, which OpenSkiData uses to locate ski areas.</li>
         </ul>
 
@@ -91,6 +91,51 @@
 
         <p>The better fix is upstream: edit the area's <code>name</code> in OpenStreetMap (for Park City, way <a href="https://www.openstreetmap.org/way/918681867">918681867</a>, the area tagged <code>wikidata=Q3821979</code>; keep the old name as <code>old_name</code>). Once OpenSkiData carries the new name, remove the entry here.</p>
 
+        <h3 id="lift-heights">Lift heights</h3>
+
+        <p>A lift's <code>bottom_alt</code> and <code>top_alt</code> are terrain heights: OpenSkiData samples Mapterhorn's terrain under the two ends of the lift's line. Homebound uses the rise between them to correct a ski day's barometer altitude, so each lift also says how far its two heights can be trusted, in <code>alt_q</code>. The first row that applies wins:</p>
+
+        <div class="table-scroll"><table>
+            <tr><th><code>alt_q</code></th><th>When</th></tr>
+            <tr><td><code>bad</code></td><td>The lift is in <code>LIFT_ALT_EXCLUDE</code> (below).</td></tr>
+            <tr><td><code>override</code></td><td>The lift is in <code>LIFT_ALT_OVERRIDES</code> (below): its heights come from that table, not from the terrain.</td></tr>
+            <tr><td><code>bad</code></td><td>A height is missing. Or the lift is a <code>funicular</code> or a <code>railway</code>: they run in tunnels and cuttings, so the terrain over the line isn't the track. Or it is a chair or cabin (<code>chair_lift</code>, <code>gondola</code>, <code>cable_car</code>, <code>mixed_lift</code>) more than 300 m long that rises less than 10 m: a transfer between base areas. Or it rises more than 0.8 m per metre of straight-line distance between its ends (about 39&deg;): a line end or a height is wrong.</td></tr>
+            <tr><td><code>fine</code></td><td>Mapterhorn has a zoom 14 terrain tile under both stations: terrain data finer than about 5 m.</td></tr>
+            <tr><td><code>medium</code></td><td>Under the coarser station the finest tile is zoom 13: about 10 m.</td></tr>
+            <tr><td><code>coarse</code></td><td>Under the coarser station there is no zoom 14 or zoom 13 tile: only the worldwide 30 m model, which reads a lift's rise a little short.</td></tr>
+            <tr><td><code>null</code></td><td>Not rated: the tile server gave no answer for a station in this build. The next build asks again.</td></tr>
+        </table></div>
+
+        <p>Homebound trusts <code>fine</code> and <code>override</code> only. A reader should treat <code>null</code>, a missing <code>alt_q</code> (files from before builder 3) and any value it doesn't know as "don't rely on the heights".</p>
+
+        <p><strong>How the terrain is checked.</strong> For each station the script works out the zoom 14 map tile that holds it (the usual <code>z/x/y</code> numbering) and sends one <code>HEAD</code> request for <code>https://tiles.mapterhorn.com/14/{x}/{y}.webp</code>. <code>200</code> means Mapterhorn has terrain that fine there, <code>404</code> that it doesn't. After a <code>404</code> it asks the same about the zoom 13 tile above it. No tile is downloaded.</p>
+        <ul>
+            <li>Each tile is asked about once. The answers are kept in a small JSON file (<code>--tile-cache</code>, by default <code>skidata/.tile-cache.json</code>); the workflow carries it from one run to the next with <code>actions/cache</code>. The first build asks about some 30,000 tiles, eight at a time; later builds ask only about tiles they haven't seen.</li>
+            <li>An answer that is neither <code>200</code> nor <code>404</code> is tried three times. Then the lift is left unrated (<code>null</code>) for this build and the tile is asked about again in the next one.</li>
+            <li>After 100 tiles without an answer the script stops asking. An upload is refused when more than 2% of the lifts that need the terrain check are unrated (exit code <code>3</code>), so a build made while the tile server is down doesn't publish lifts as unrated one week and rated the next.</li>
+            <li>A tile found missing is not asked about again. When Mapterhorn adds finer terrain somewhere, delete the cache (GitHub: Actions &rarr; Caches &rarr; the <code>ski-tile-cache-&hellip;</code> entries; locally, the file) and the next build asks about every tile again.</li>
+        </ul>
+
+        <p><strong>Overrides and exclusions.</strong> Two tables in <code>build_bundles.py</code>, keyed by the lift's <code>osm_id</code>, so they apply in every bundle the lift is in:</p>
+        <ul>
+            <li><code>LIFT_ALT_OVERRIDES = {"w123": (bottom_m, top_m, "source, date")}</code> replaces the two heights. They go on the line after it has been oriented (Method, step 6), bottom first.</li>
+            <li><code>LIFT_ALT_EXCLUDE = {"w456": "reason"}</code> marks the lift <code>bad</code> and leaves its heights as the source has them.</li>
+        </ul>
+
+        <p>Overrides:</p>
+        <div class="table-scroll"><table>
+            <tr><th>Lift</th><th>Area</th><th>Terrain heights</th><th>Published as</th><th>Source</th></tr>
+            <tr><td>none yet</td><td></td><td></td><td></td><td></td></tr>
+        </table></div>
+
+        <p>Exclusions:</p>
+        <div class="table-scroll"><table>
+            <tr><th>Lift</th><th>Area</th><th>Why</th></tr>
+            <tr><td><code>w10159691</code> Town Lift</td><td>Park City Mountain (<code>wd-Q3821979</code>)</td><td>published vertical rise 1,232 ft (Lift Blog lift database, read 2026-12-04) against 1,177 ft mapped; which station is off is not known</td></tr>
+        </table></div>
+
+        <p>The better fix is upstream, after which the entry can go. A line end drawn in the wrong place is fixed in the lift's OpenStreetMap geometry (changing its <code>ele</code> tag does nothing: OpenSkiData samples the terrain, it doesn't read the tag). Wrong terrain is reported to <a href="https://mapterhorn.com">Mapterhorn</a>.</p>
+
         <h2 id="method">Method</h2>
 
         <p>Every Monday at 09:00 UTC (and when run by hand):</p>
@@ -108,6 +153,7 @@
             </li>
             <li><strong>Simplify.</strong> Each run and lift is simplified with Ramer&ndash;Douglas&ndash;Peucker at <strong>5 m</strong>, in a local metric projection, then encoded as a polyline (below). Consecutive points that round to the same 0.00001&deg; are dropped.</li>
             <li><strong>Orient lifts.</strong> OpenStreetMap draws lifts in the direction of travel. If a lift's first point is at least 5 m higher than its last, the line is reversed, so <code>geom</code> runs bottom &rarr; top.</li>
+            <li><strong>Rate lift heights.</strong> Each lift gets an <code>alt_q</code> that says how far its two station heights can be trusted: from the override and exclusion tables, from a few rules about the lift itself, and otherwise from how fine Mapterhorn's terrain data is under its stations (see <a href="#lift-heights">Lift heights</a>).</li>
             <li><strong>Hull.</strong> Each area gets an outline used to detect which resort a route is in:
                 <ul>
                     <li>its own polygon from OpenSkiData, when that polygon holds at least 90% of the area's run and lift vertices;</li>
@@ -146,7 +192,7 @@ Cache-Control: public, max-age=3600</code></pre>
             <li><strong>Polylines</strong> use the <a href="https://developers.google.com/maps/documentation/utilities/polylinealgorithm">Google encoded polyline algorithm</a> with precision 5, latitude first, rounding half up (<code>floor(v &times; 1e5 + 0.5)</code>). The encoder is byte-for-byte the Homebound backend's <code>route_stats.encode_line</code>, so the backend's <code>route_stats.decode_line</code> and the app's <code>RoutePolyline</code> read them as they are. Example: <code>_p~iF~ps|U_ulLnnqC_mqNvxq`@</code> is <code>(38.5, -120.2), (40.7, -120.95), (43.252, -126.453)</code>.</li>
             <li><strong>Hulls</strong> are a list of polylines, one per ring. Rings are implicitly closed (the last point does not repeat the first) and have at least 3 points. A hull can have several rings: separate parts of a multipolygon, and holes. A point is inside the hull when it is inside an <strong>odd</strong> number of rings (even&ndash;odd rule), which handles parts and holes alike.</li>
             <li><strong>Nullable</strong> fields are marked <code>?</code>. Absent data is <code>null</code>, never an empty string.</li>
-            <li><strong>Forward compatibility:</strong> new fields may be added to version 1. Readers must ignore fields and enum values they don't know (treat an unknown <code>difficulty</code> as unknown, an unknown <code>color</code> as <code>grey</code>, an unknown lift <code>type</code> as a generic lift). A breaking change gets a new <code>v2/</code> prefix while <code>v1/</code> stays up.</li>
+            <li><strong>Forward compatibility:</strong> new fields may be added to version 1. Readers must ignore fields and enum values they don't know (treat an unknown <code>difficulty</code> as unknown, an unknown <code>color</code> as <code>grey</code>, an unknown lift <code>type</code> as a generic lift, an unknown or missing lift <code>alt_q</code> as unrated). A breaking change gets a new <code>v2/</code> prefix while <code>v1/</code> stays up.</li>
         </ul>
 
         <h3 id="keys">Area keys</h3>
@@ -213,7 +259,7 @@ Cache-Control: public, max-age=3600</code></pre>
   ],
   "lifts": [
     {"osm_id": "w10159691", "name": "Town Lift", "type": "chair_lift", "geom": "&lt;polyline&gt;",
-     "bottom_alt": 2131.2, "top_alt": 2489.9}
+     "bottom_alt": 2131.2, "top_alt": 2489.9, "alt_q": "bad"}
   ],
   "license": "ODbL-1.0",
   "attribution": "Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who's On First, © Mapterhorn"
@@ -269,6 +315,7 @@ Cache-Control: public, max-age=3600</code></pre>
             <tr><td><code>geom</code></td><td>string</td><td>The lift as a polyline, simplified at 5 m, running <strong>bottom &rarr; top</strong> (see Method, step 6).</td></tr>
             <tr><td><code>bottom_alt</code></td><td>number?</td><td>Elevation of <code>geom</code>'s first point, metres.</td></tr>
             <tr><td><code>top_alt</code></td><td>number?</td><td>Elevation of <code>geom</code>'s last point, metres. On a nearly flat lift (a magic carpet) it can be a little lower than <code>bottom_alt</code>, because a difference under 5 m doesn't reverse the line.</td></tr>
+            <tr><td><code>alt_q</code></td><td>string?</td><td>How far <code>bottom_alt</code> and <code>top_alt</code> can be trusted: <code>fine</code>, <code>medium</code>, <code>coarse</code>, <code>bad</code> or <code>override</code> (see <a href="#lift-heights">Lift heights</a>). <code>null</code> when the lift couldn't be rated in this build. New in builder 3: older files have no <code>alt_q</code>.</td></tr>
         </table></div>
 
         <h3 id="build"><code>v1/build.json</code></h3>
@@ -312,11 +359,16 @@ R2_ACCOUNT_ID=… R2_SKI_ACCESS_KEY_ID=… R2_SKI_SECRET_ACCESS_KEY=… R2_SKI_B
             <tr><td><code>--only KEY</code></td><td>Builds one area and prints its counts; no index. Can't be combined with <code>--upload</code>.</td></tr>
             <tr><td><code>--force</code></td><td>Builds even when OpenSkiData's build hasn't changed.</td></tr>
             <tr><td><code>--allow-shrink</code></td><td>Publishes even when the index would lose more than 20% of its areas.</td></tr>
+            <tr><td><code>--tile-cache PATH</code></td><td>Where the terrain check's answers are kept between runs (default <code>skidata/.tile-cache.json</code>, which git ignores). See <a href="#lift-heights">Lift heights</a>.</td></tr>
+            <tr><td><code>--no-probe</code></td><td>Sends nothing to Mapterhorn. Lift heights are rated from the tile cache alone, and the rest get <code>alt_q: null</code>.</td></tr>
+            <tr><td><code>--allow-unrated</code></td><td>Uploads even when more than 2% of the lifts that need the terrain check couldn't be rated.</td></tr>
         </table></div>
 
-        <p><code>--out</code> and <code>--upload</code> can be combined. Exit codes: <code>0</code> done (or nothing to do), <code>1</code> an unexpected error (including missing R2 variables), <code>2</code> the GeoPackage isn't shaped as expected, <code>3</code> a publish check refused.</p>
+        <p><code>--out</code> and <code>--upload</code> can be combined. Exit codes: <code>0</code> done (or nothing to do), <code>1</code> an unexpected error (including missing R2 variables), <code>2</code> the GeoPackage isn't shaped as expected, <code>3</code> a publish check refused (the index would shrink too much, or too many lift heights are unrated).</p>
 
-        <p>Tests run on a small GeoPackage the tests write themselves, with no network:</p>
+        <p>A full build asks Mapterhorn about every terrain tile it hasn't asked about before: some 30,000 <code>HEAD</code> requests the first time on a machine, only new tiles after that. <code>--only KEY</code> asks only about that area's lifts, and <code>--no-probe</code> asks nothing.</p>
+
+        <p>Tests run on a small GeoPackage the tests write themselves, with no network (a stand-in answers for the tile server):</p>
         <pre><code>pip install -r skidata/requirements.txt pytest
 python -m pytest skidata/tests -q</code></pre>
 

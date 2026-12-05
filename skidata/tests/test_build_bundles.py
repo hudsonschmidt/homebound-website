@@ -6,8 +6,10 @@
 from __future__ import annotations
 
 import gzip
+import html
 import io
 import json
+import urllib.error
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +19,8 @@ from shapely.geometry import Point, Polygon
 
 import build_bundles as bb
 from conftest import (
-    A_ORIGIN, B_ORIGIN, EXPECTED_KEYS, H_ORIGIN, METADATA, default_fids, ll, write_fixture_gpkg,
+    A_ORIGIN, B_ORIGIN, EXPECTED_KEYS, H_ORIGIN, L_LIFTS, L_ORIGIN, METADATA, REAL_HEAD_TILE,
+    FakeProbe, default_fids, lift_tiles, ll, write_fixture_gpkg,
 )
 
 
@@ -25,9 +28,14 @@ from conftest import (
 FULL_CREDIT = ("Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), "
                "Skimap.org, Who's On First, © Mapterhorn")
 
+# A lift's keys, in the order the README documents (`alt_q` is new in builder 3, at the end).
+LIFT_KEYS = ["osm_id", "name", "type", "geom", "bottom_alt", "top_alt", "alt_q"]
+LIMA = "osm-w900"   # the fixture area with one lift per lift-height rule (conftest.L_LIFTS)
 
-def build_fixture(gpkg: Path, only: str | None = None) -> bb.BuildResult:
-    return bb.build(bb.load_source(gpkg), only=only)
+
+def build_fixture(gpkg: Path, only: str | None = None, probe: bb.TileProbe | None = None,
+                  tile_cache: bb.TileCache | None = None) -> bb.BuildResult:
+    return bb.build(bb.load_source(gpkg), only=only, probe=probe, tile_cache=tile_cache)
 
 
 def bundle(result: bb.BuildResult, key: str) -> dict[str, Any]:
@@ -114,9 +122,10 @@ def test_bundle_schema_and_filters(gpkg: Path) -> None:
     # Operating lifts only; drawn downhill in OSM, flipped to run bottom -> top.
     assert [lf["osm_id"] for lf in b["lifts"]] == ["w1501"]
     lift = b["lifts"][0]
-    assert list(lift) == ["osm_id", "name", "type", "geom", "bottom_alt", "top_alt"]
+    assert list(lift) == LIFT_KEYS
     assert lift["name"] == "Payday Lift" and lift["type"] == "chair_lift"
     assert (lift["bottom_alt"], lift["top_alt"]) == (2100.0, 2600.0)
+    assert lift["alt_q"] is None   # this build had no tile probe: not rated
     pts = bb.decode_line(lift["geom"])
     lon, lat = ll(300, -300, A_ORIGIN)
     assert pts[0] == pytest.approx((lat, lon), abs=1e-5)
@@ -276,6 +285,518 @@ def test_generated_areas_sharing_a_run_get_distinct_keys(gpkg: Path) -> None:
     # The shared run is in both bundles.
     for key in ("gen-w300", "gen-w310"):
         assert "w250" in [r["osm_id"] for r in bundle(result, key)["runs"]]
+
+
+# --- lift heights: `alt_q` --------------------------------------------------------------------
+# Every test here gets its tile answers from a FakeProbe (conftest); nothing reaches Mapterhorn.
+
+BAD_WAYS = (9002, 9003, 9004, 9005, 9008, 9009)   # Lima Lifts' lifts the rules call "bad"
+
+
+def lima(result: bb.BuildResult) -> dict[int, dict[str, Any]]:
+    """Lima Lifts' lifts by OSM way number."""
+    return {int(lf["osm_id"][1:]): lf for lf in bundle(result, LIMA)["lifts"]}
+
+
+def asked_tiles(probe: FakeProbe, z: int = 14) -> set[tuple[int, int]]:
+    return {(x, y) for zz, x, y in probe.calls if zz == z}
+
+
+def test_builder_version_3_forces_a_rebuild() -> None:
+    assert bb.BUILDER_VERSION == 3
+    assert not bb.is_unchanged({"osd_build": "b", "builder": 2}, "b")
+
+
+def test_every_lift_ends_with_alt_q_and_nothing_else_moved(gpkg: Path, offline: FakeProbe) -> None:
+    result = build_fixture(gpkg, probe=offline)
+    lifts = 0
+    for key in result.areas:
+        b = bundle(result, key)
+        assert list(b) == ["v", "key", "name", "website", "convention", "bbox", "hull", "min_alt",
+                           "max_alt", "runs", "lifts", "license", "attribution"]
+        for run in b["runs"]:
+            assert list(run) == ["osm_id", "name", "ref", "difficulty", "color", "oneway", "geom"]
+        for lift in b["lifts"]:
+            assert list(lift) == LIFT_KEYS            # the new key is last
+            assert lift["alt_q"] in bb.ALT_QUALITIES
+            lifts += 1
+    assert lifts == 2 + len(L_LIFTS)
+    assert bb.ALT_QUALITIES == ("fine", "medium", "coarse", "bad", "override")
+
+
+@pytest.mark.parametrize(("lift_type", "bottom", "top", "length_m", "why"), [
+    ("chair_lift", 2000.0, 2400.0, 1000.0, None),
+    ("chair_lift", None, 2400.0, 1000.0, "missing"),
+    ("t-bar", 2000.0, None, 1000.0, "missing"),
+    ("funicular", None, None, 1000.0, "missing"),
+    ("funicular", 2000.0, 2400.0, 1000.0, "tunnel"),
+    ("railway", 2000.0, 2400.0, 1000.0, "tunnel"),
+    # A chair or cabin longer than 300 m that rises less than 10 m.
+    ("chair_lift", 2000.0, 2009.9, 300.1, "flat"),
+    ("gondola", 2000.0, 2005.0, 800.0, "flat"),
+    ("cable_car", 2000.0, 2000.0, 800.0, "flat"),
+    ("mixed_lift", 2000.0, 1996.0, 800.0, "flat"),    # 4 m lower at its "top": not reversed, still flat
+    ("chair_lift", 2000.0, 2010.0, 300.1, None),      # rises 10 m
+    ("chair_lift", 2000.0, 2005.0, 300.0, None),      # not longer than 300 m
+    ("t-bar", 2000.0, 2005.0, 800.0, None),           # surface lifts aren't in the flat rule
+    ("magic_carpet", 2000.0, 2001.0, 400.0, None),
+    (None, 2000.0, 2005.0, 800.0, None),
+    # Rise over straight-line distance above 0.8, whatever the type.
+    ("chair_lift", 2000.0, 2400.0, 500.0, None),      # exactly 0.8
+    ("chair_lift", 2000.0, 2400.1, 500.0, "steep"),
+    ("cable_car", 2000.0, 2900.0, 1000.0, "steep"),
+    ("platter", 2000.0, 2090.0, 100.0, "steep"),
+    (None, 2000.0, 2001.0, 0.0, "steep"),             # both ends on one spot
+])
+def test_lift_height_problem_rules(lift_type: str | None, bottom: float | None, top: float | None,
+                                   length_m: float, why: str | None) -> None:
+    assert bb.lift_height_problem(lift_type, bottom, top, length_m) == why
+
+
+def test_ground_distance_is_in_metres() -> None:
+    assert bb.ground_distance_m(40.0, -111.5, 40.0, -111.5) == 0.0
+    assert bb.ground_distance_m(40.0, -111.5, 40.01, -111.5) == pytest.approx(1111.95, abs=0.01)
+    (lon_a, lat_a), (lon_b, lat_b) = ll(0, 0, L_ORIGIN), ll(0, 1000, L_ORIGIN)
+    assert bb.ground_distance_m(lat_a, lon_a, lat_b, lon_b) == pytest.approx(1000.0, abs=0.01)
+
+
+@pytest.mark.parametrize(("lat", "lon", "z", "xy"), [
+    # Checked against tiles.mapterhorn.com on 2026-12-04 (HEAD requests):
+    (40.6447, -111.4967, 14, (3117, 6164)),    # Park City: 200
+    (40.6447, -111.4967, 13, (1558, 3082)),
+    (-36.5045, 148.3050, 14, (14941, 9978)),   # Thredbo: 404 at z14 and z13, 200 at z12
+    (-36.5045, 148.3050, 12, (3735, 2494)),
+    (60.9605, -149.0981, 14, (1406, 4669)),    # Alyeska: 404 at z14 ...
+    (60.9605, -149.0981, 13, (703, 2334)),     # ... 200 at z13
+    (0.0, 0.0, 1, (1, 1)),
+    (85.0511, -180.0, 14, (0, 0)),
+    (-89.9, 179.9999, 3, (7, 7)),              # past Web Mercator's edge: clamped
+])
+def test_tile_xy_is_the_usual_tile_numbering(lat: float, lon: float, z: int, xy: tuple[int, int]) -> None:
+    assert bb.tile_xy(lat, lon, z) == xy
+    if z > 0:   # a tile's parent is one level up, at half the numbers
+        x, y = xy
+        assert bb.tile_xy(lat, lon, z - 1) == (x >> 1, y >> 1)
+
+
+def test_bad_lifts_are_marked_and_never_probed(gpkg: Path, offline: FakeProbe) -> None:
+    result = build_fixture(gpkg, probe=offline)
+    lifts = lima(result)
+    assert {way: lifts[way]["alt_q"] for way in BAD_WAYS} == dict.fromkeys(BAD_WAYS, "bad")
+    assert result.stats["lift_bad_reasons"] == {"flat": 2, "missing": 1, "steep": 1, "tunnel": 2}
+    # A flat chair under 300 m and a flat surface lift are rated by the terrain like any other.
+    assert lifts[9006]["alt_q"] == "fine" and lifts[9007]["alt_q"] == "fine"
+    # A "bad" lift stays in the bundle with the heights the source has, a missing one as null.
+    assert (lifts[9009]["bottom_alt"], lifts[9009]["top_alt"]) == (None, 2400.0)
+    assert (lifts[9002]["bottom_alt"], lifts[9002]["top_alt"]) == (2000.0, 2400.0)
+    assert len(lifts) == len(L_LIFTS)
+    # Nothing is asked about a lift that is "bad" anyway.
+    for way in BAD_WAYS:
+        assert not asked_tiles(offline) & set(lift_tiles(way))
+    assert asked_tiles(offline) >= set(lift_tiles(9001))
+    assert result.stats["lift_alt_q"] == {"fine": 10, "medium": 0, "coarse": 0, "bad": 6,
+                                          "override": 0, "unrated": 0}
+
+
+def test_alt_q_follows_the_coarser_station_and_each_tile_is_asked_once(
+        gpkg: Path, offline: FakeProbe, tmp_path: Path) -> None:
+    offline.set_level(lift_tiles(9011), 13)     # both stations on 10 m terrain
+    offline.set_level(lift_tiles(9012), 12)     # both on the 30 m model only
+    low, high = lift_tiles(9013)
+    assert low != high
+    offline.set_level((high,), 13)              # one station fine, the other on 10 m terrain
+    cache_file = tmp_path / "cache" / "tiles.json"
+    result = build_fixture(gpkg, probe=offline, tile_cache=bb.TileCache(cache_file))
+    lifts = lima(result)
+    assert lifts[9001]["alt_q"] == "fine"
+    assert lifts[9011]["alt_q"] == "medium"
+    assert lifts[9012]["alt_q"] == "coarse"
+    assert lifts[9013]["alt_q"] == "medium"
+    assert bundle(result, "wd-Q42")["lifts"][0]["alt_q"] == "fine"
+
+    # z14 first, z13 only where z14 has no tile, and each tile once.
+    assert len(offline.calls) == len(set(offline.calls))
+    assert {z for z, _x, _y in offline.calls} == {13, 14}
+    assert asked_tiles(offline, 13) == {(x >> 1, y >> 1) for x, y in (*lift_tiles(9011), *lift_tiles(9012), high)}
+    assert result.stats["tile_probes"] == len(offline.calls)
+    assert result.stats["tile_probe_failures"] == 0
+
+    # The answers are kept per tile, so a later build (another process) asks nothing.
+    saved = json.loads(cache_file.read_text())
+    assert saved["v"] == 1 and len(saved["tiles"]) == len(offline.calls)
+    x, y = lift_tiles(9012)[0]
+    assert saved["tiles"][f"14/{x}/{y}"] is False and saved["tiles"][f"13/{x >> 1}/{y >> 1}"] is False
+    x, y = lift_tiles(9001)[0]
+    assert saved["tiles"][f"14/{x}/{y}"] is True and f"13/{x >> 1}/{y >> 1}" not in saved["tiles"]
+    again = FakeProbe(default=False)   # would call everything "coarse" if it were asked
+    second = build_fixture(gpkg, probe=again, tile_cache=bb.TileCache(cache_file))
+    assert again.calls == []
+    assert {k: a.raw for k, a in second.areas.items()} == {k: a.raw for k, a in result.areas.items()}
+
+
+def test_a_failing_probe_leaves_the_lift_unrated_and_is_asked_again(
+        gpkg: Path, offline: FakeProbe, tmp_path: Path) -> None:
+    offline.set_level(lift_tiles(9014), None)            # no answer at z14
+    for x, y in lift_tiles(9012):                        # no tile at z14, then no answer at z13
+        offline.answers[(14, x, y)] = False
+        offline.answers[(13, x >> 1, y >> 1)] = None
+    cache_file = tmp_path / "tiles.json"
+    cache = bb.TileCache(cache_file)
+    result = build_fixture(gpkg, probe=offline, tile_cache=cache)
+    lifts = lima(result)
+    assert lifts[9014]["alt_q"] is None and lifts[9012]["alt_q"] is None
+    assert list(lifts[9014]) == LIFT_KEYS                # the key is there, as null
+    assert lifts[9001]["alt_q"] == "fine" and lifts[9002]["alt_q"] == "bad"   # the rest is untouched
+    assert result.stats["lift_alt_q"]["unrated"] == 2
+    failed = {(14, x, y) for x, y in lift_tiles(9014)} | {(13, x >> 1, y >> 1) for x, y in lift_tiles(9012)}
+    assert result.stats["tile_probe_failures"] == len(failed)
+    assert bb.unrated_share(result) == pytest.approx(2 / 10)   # of the lifts that need tiles; "bad" ones don't
+
+    # A tile that got no answer isn't remembered, so the next build asks about it again
+    # (and about nothing else).
+    for z, x, y in failed:
+        assert cache.get(z, x, y) is None
+    retry = FakeProbe()
+    second = build_fixture(gpkg, probe=retry, tile_cache=bb.TileCache(cache_file))
+    assert set(retry.calls) == failed
+    assert lima(second)[9014]["alt_q"] == "fine" and lima(second)[9012]["alt_q"] == "medium"
+
+
+def test_probe_stops_asking_when_the_server_is_down(gpkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bb, "PROBE_GIVE_UP", 3)
+    monkeypatch.setattr(bb, "PROBE_WORKERS", 1)
+    down = FakeProbe(default=None)
+    result = build_fixture(gpkg, probe=down)
+    assert len(down.calls) == 3                          # then nothing more was sent
+    assert result.stats["tile_probes"] == 3 and result.stats["tile_probe_failures"] == 3
+    assert result.stats["lift_alt_q"] == {"fine": 0, "medium": 0, "coarse": 0, "bad": 6,
+                                          "override": 0, "unrated": 10}
+    assert bb.unrated_share(result) == 1.0
+
+
+def test_tile_answers_are_saved_while_the_probe_runs(gpkg: Path, tmp_path: Path,
+                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    """A first run that dies partway (the workflow's time limit) keeps what it learned."""
+    monkeypatch.setattr(bb, "PROBE_SAVE_EVERY", 2)
+    monkeypatch.setattr(bb, "PROBE_WORKERS", 1)
+
+    class Dies(FakeProbe):
+        def __call__(self, z: int, x: int, y: int) -> bool | None:
+            if len(self.calls) >= 5:
+                raise RuntimeError("killed")
+            return super().__call__(z, x, y)
+
+    probe = Dies()
+    cache_file = tmp_path / "tiles.json"
+    with pytest.raises(RuntimeError, match="killed"):
+        build_fixture(gpkg, probe=probe, tile_cache=bb.TileCache(cache_file))
+    saved = json.loads(cache_file.read_text())["tiles"]
+    assert len(saved) == 4 and set(saved.values()) == {True}   # the two full batches of 2
+    assert set(saved) <= {f"{z}/{x}/{y}" for z, x, y in probe.calls}
+
+
+def test_tile_cache_file_round_trips_and_survives_junk(tmp_path: Path) -> None:
+    path = tmp_path / "deep" / "tiles.json"
+    cache = bb.TileCache(path)
+    assert cache.known == {}
+    cache.save()
+    assert not path.exists()                              # nothing learned, nothing written
+    cache.put(14, 1, 2, True)
+    cache.put(13, 0, 1, False)
+    cache.save()
+    assert json.loads(path.read_text()) == {"v": 1, "tiles": {"13/0/1": False, "14/1/2": True}}
+    again = bb.TileCache(path)
+    assert (again.get(14, 1, 2), again.get(13, 0, 1), again.get(14, 9, 9)) == (True, False, None)
+    for junk in ("not json", "[1, 2]", '{"v": 99, "tiles": {"14/1/2": true}}',
+                 '{"v": 1, "tiles": {"14/1/2": "yes"}}', '{"v": 1}'):
+        path.write_text(junk)
+        assert bb.TileCache(path).known == {}             # starts empty instead of failing the build
+    assert bb.TileCache().known == {}
+    bb.TileCache().save()                                 # no path: kept in memory only
+
+
+def test_without_a_probe_lifts_are_rated_from_the_cache_only(gpkg: Path, tmp_path: Path) -> None:
+    cold = lima(build_fixture(gpkg))
+    assert {way: cold[way]["alt_q"] for way in BAD_WAYS} == dict.fromkeys(BAD_WAYS, "bad")   # no tiles needed
+    assert all(cold[way]["alt_q"] is None for way in L_LIFTS if way not in BAD_WAYS)
+    cache = bb.TileCache(tmp_path / "tiles.json")
+    for x, y in lift_tiles(9001):
+        cache.put(14, x, y, True)
+    for x, y in lift_tiles(9011):
+        cache.put(14, x, y, False)
+        cache.put(13, x >> 1, y >> 1, True)
+    for x, y in lift_tiles(9012):
+        cache.put(14, x, y, False)                        # z13 never asked: still unknown
+    warm = lima(build_fixture(gpkg, tile_cache=cache))
+    assert (warm[9001]["alt_q"], warm[9011]["alt_q"], warm[9012]["alt_q"], warm[9014]["alt_q"]) == (
+        "fine", "medium", None, None)
+
+
+def test_override_replaces_the_heights_after_the_line_is_oriented(
+        gpkg: Path, offline: FakeProbe, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(bb.LIFT_ALT_OVERRIDES, "w9010", (2010.04, 2395.06, "resort survey, 2026-12-01"))
+    monkeypatch.setitem(bb.LIFT_ALT_OVERRIDES, "w9002", (1990, 2410, "a funicular with surveyed stations"))
+    monkeypatch.setitem(bb.LIFT_ALT_OVERRIDES, "w9009", (2001.0, 2399.0, "fills the missing height"))
+    result = build_fixture(gpkg, probe=offline)
+    lifts = lima(result)
+    lift = lifts[9010]
+    assert (lift["bottom_alt"], lift["top_alt"], lift["alt_q"]) == (2010.0, 2395.1, "override")
+    assert list(lift) == LIFT_KEYS
+    # OSM draws this lift top -> bottom. The line is still turned round by the source's
+    # heights, so `geom` runs bottom -> top and the override's bottom is its first point.
+    lon, lat = ll(45000, 0, L_ORIGIN)
+    assert bb.decode_line(lift["geom"])[0] == pytest.approx((lat, lon), abs=1e-5)
+    # An override outranks the rules that would call the lift "bad".
+    assert (lifts[9002]["bottom_alt"], lifts[9002]["top_alt"], lifts[9002]["alt_q"]) == (1990.0, 2410.0, "override")
+    assert (lifts[9009]["bottom_alt"], lifts[9009]["top_alt"], lifts[9009]["alt_q"]) == (2001.0, 2399.0, "override")
+    # No terrain tile is asked about for an overridden lift.
+    assert not asked_tiles(offline) & set(lift_tiles(9010))
+    # Every other lift is exactly as it is without the overrides.
+    with monkeypatch.context() as plain:
+        for key in ("w9010", "w9002", "w9009"):
+            plain.delitem(bb.LIFT_ALT_OVERRIDES, key)
+        before = lima(build_fixture(gpkg, probe=FakeProbe()))
+    assert {w: lifts[w] for w in L_LIFTS if w not in (9010, 9002, 9009)} == {
+        w: before[w] for w in L_LIFTS if w not in (9010, 9002, 9009)}
+    assert (before[9010]["bottom_alt"], before[9010]["top_alt"], before[9010]["alt_q"]) == (2000.0, 2400.0, "fine")
+    assert result.stats["lift_alt_q"]["override"] == 3
+
+
+def test_excluded_lift_is_bad_and_keeps_its_heights(gpkg: Path, offline: FakeProbe,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(bb.LIFT_ALT_EXCLUDE, "w9001", "the top station is drawn 80 m short")
+    result = build_fixture(gpkg, probe=offline)
+    lift = lima(result)[9001]
+    assert (lift["bottom_alt"], lift["top_alt"], lift["alt_q"]) == (2000.0, 2400.0, "bad")
+    assert not asked_tiles(offline) & set(lift_tiles(9001))
+    assert result.stats["lift_bad_reasons"]["excluded"] == 1
+    assert lima(result)[9011]["alt_q"] == "fine"          # nobody else is touched
+
+
+def test_lift_height_tables_are_checked(gpkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bb.check_lift_alt_tables()                            # the tables as shipped
+    bad_overrides: list[tuple[Any, Any]] = [
+        ("w1", (2400.0, 2000.0, "upside down")),
+        ("w1", (2000.0, 2000.0, "no rise")),
+        ("w1", (2000.0, float("nan"), "not a number")),
+        ("w1", (2000.0, True, "a bool")),
+        ("w1", (2000.0, 2400.0, " ")),                    # no source
+        ("w1", (2000.0, 2400.0)),
+        ("w1", [2000.0, 2400.0, "a list"]),
+        ("way/1", (2000.0, 2400.0, "not an osm_id")),
+        ("w01", (2000.0, 2400.0, "not an osm_id")),
+    ]
+    for key, entry in bad_overrides:
+        with monkeypatch.context() as m:
+            m.setitem(bb.LIFT_ALT_OVERRIDES, key, entry)
+            with pytest.raises(ValueError, match="lift height tables"):
+                bb.check_lift_alt_tables()
+    for key, reason in [("w1", ""), ("1", "not an osm_id"), ("w1", None)]:
+        with monkeypatch.context() as m:
+            m.setitem(bb.LIFT_ALT_EXCLUDE, key, reason)
+            with pytest.raises(ValueError, match="lift height tables"):
+                bb.check_lift_alt_tables()
+    with monkeypatch.context() as m:
+        m.setitem(bb.LIFT_ALT_OVERRIDES, "w7", (2000.0, 2400.0, "survey"))
+        m.setitem(bb.LIFT_ALT_EXCLUDE, "w7", "and excluded too")
+        with pytest.raises(ValueError, match="both"):
+            bb.check_lift_alt_tables()
+        with pytest.raises(ValueError, match="both"):     # a build stops before it reads anything
+            build_fixture(gpkg)
+    with monkeypatch.context() as m:                      # relations and nodes are fine ids too
+        m.setitem(bb.LIFT_ALT_OVERRIDES, "r12", (2000, 2400.5, "survey, 2026-12-01"))
+        m.setitem(bb.LIFT_ALT_EXCLUDE, "n3", "a reason")
+        bb.check_lift_alt_tables()
+
+
+def test_town_lift_is_excluded(tmp_path: Path, offline: FakeProbe, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The one exclusion shipped: Park City's Town Lift (`w10159691`), whose mapped rise is
+    about 17 m short of the published one. It comes out "bad" with its heights as mapped."""
+    assert "1,232 ft" in bb.LIFT_ALT_EXCLUDE["w10159691"] and "1,177 ft" in bb.LIFT_ALT_EXCLUDE["w10159691"]
+    assert "w10159691" not in bb.LIFT_ALT_OVERRIDES       # only the rise is published: nothing to override with
+    ends = ((70000, 0), (70000, 2000))                    # 5 km past Lima Lifts' last lift
+    town = {"status": "operating", "lift_type": "chair_lift", "name": "Town Lift",
+            "sources": json.dumps([{"id": "way/10159691", "type": "openstreetmap"}]),
+            "ski_area_ids": default_fids()["L"],
+            "geom": shapely.to_wkb(shapely.LineString(
+                [(*ll(*end, L_ORIGIN), z) for end, z in zip(ends, (2131.2, 2489.9))]))}
+    gpkg = write_fixture_gpkg(tmp_path / "town.gpkg", extra_lifts=[town])
+    town_tiles = {bb.tile_xy(lat, lon, 14) for lon, lat in (ll(*end, L_ORIGIN) for end in ends)}
+
+    result = build_fixture(gpkg, probe=offline)
+    lift = lima(result)[10159691]
+    assert list(lift) == LIFT_KEYS
+    assert (lift["name"], lift["type"]) == ("Town Lift", "chair_lift")
+    assert (lift["bottom_alt"], lift["top_alt"], lift["alt_q"]) == (2131.2, 2489.9, "bad")
+    assert result.stats["lift_bad_reasons"]["excluded"] == 1
+    assert not asked_tiles(offline) & town_tiles          # an excluded lift is never probed
+    assert lima(result)[9001]["alt_q"] == "fine"          # nobody else is touched
+
+    # It is the table that does it: without the entry the same lift is rated like any other.
+    monkeypatch.delitem(bb.LIFT_ALT_EXCLUDE, "w10159691")
+    plain = lima(build_fixture(gpkg, probe=offline))[10159691]
+    assert (plain["bottom_alt"], plain["top_alt"], plain["alt_q"]) == (2131.2, 2489.9, "fine")
+    assert asked_tiles(offline) >= town_tiles
+
+
+def test_readme_and_page_document_lift_heights() -> None:
+    readme = (Path(bb.__file__).parent / "README.md").read_text()
+    page = (Path(bb.__file__).parent / "index.html").read_text()
+    assert "### Lift heights" in readme and '<h3 id="lift-heights">Lift heights</h3>' in page
+    for quality in bb.ALT_QUALITIES:
+        assert f"`{quality}`" in readme and f"<code>{quality}</code>" in page
+    for name in ("alt_q", "LIFT_ALT_OVERRIDES", "LIFT_ALT_EXCLUDE"):
+        assert f"`{name}`" in readme and f"<code>{name}</code>" in page
+    # Every override and exclusion has a table row in both, with where it came from.
+    listed = {**{k: v[2] for k, v in bb.LIFT_ALT_OVERRIDES.items()}, **bb.LIFT_ALT_EXCLUDE}
+    assert "w10159691" in listed
+    for key, why in listed.items():
+        assert any(f"`{key}`" in row and why in row for row in readme.splitlines()), key
+        assert any(f"<code>{key}</code>" in row and html.escape(why, quote=False) in row
+                   for row in page.split("<tr>")), key
+
+
+class FakeResponse:
+    def __init__(self, status: int) -> None:
+        self.status = status
+
+    def __enter__(self) -> FakeResponse:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        return None
+
+
+def test_head_tile_is_one_head_request_read_by_its_status(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real probe, with ``urlopen`` scripted: nothing is sent."""
+    seen: list[tuple[str, str, str | None, float | None]] = []
+    script: list[Any] = []
+    naps: list[float] = []
+
+    def urlopen(req: Any, timeout: float | None = None) -> FakeResponse:
+        seen.append((req.get_method(), req.full_url, req.get_header("User-agent"), timeout))
+        step = script.pop(0)
+        if isinstance(step, BaseException):
+            raise step
+        return FakeResponse(step)
+
+    def http_error(code: int) -> urllib.error.HTTPError:
+        return urllib.error.HTTPError("https://tiles.example/", code, "status", {}, None)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(bb.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(bb.time, "sleep", naps.append)
+
+    script[:] = [200]
+    assert REAL_HEAD_TILE(14, 3117, 6164) is True
+    assert seen == [("HEAD", "https://tiles.mapterhorn.com/14/3117/6164.webp", bb.USER_AGENT, bb.PROBE_TIMEOUT_S)]
+    script[:] = [http_error(404)]
+    assert REAL_HEAD_TILE(14, 14941, 9978) is False
+    assert naps == [] and len(seen) == 2                  # a 200 or a 404 is one request, no waiting
+
+    # Anything else is tried PROBE_TRIES times, with a pause between, then it is "no answer".
+    assert bb.PROBE_TRIES == 3
+    for failures in ([http_error(500), http_error(503), http_error(429)],
+                     [urllib.error.URLError("no route"), TimeoutError("slow"), ConnectionResetError()],
+                     [204, 301, 403]):
+        seen.clear()
+        naps.clear()
+        script[:] = list(failures)
+        assert REAL_HEAD_TILE(13, 703, 2334) is None
+        assert len(seen) == 3 and script == [] and len(naps) == 2
+
+    # ... unless a later try gets an answer.
+    script[:] = [http_error(503), 200]
+    assert REAL_HEAD_TILE(13, 703, 2334) is True
+    script[:] = [ConnectionResetError(), http_error(502), http_error(404)]
+    assert REAL_HEAD_TILE(13, 7470, 4989) is False
+    assert script == []
+
+
+def test_summary_reports_lift_heights(gpkg: Path, offline: FakeProbe) -> None:
+    offline.set_level(lift_tiles(9014), None)
+    result = build_fixture(gpkg, probe=offline)
+    text = "\n".join(bb.summary_lines(result))
+    assert ("lift heights (alt_q): 9 fine, 0 medium, 0 coarse, 6 bad, 0 override, 1 unrated "
+            "(bad: 2 flat, 1 missing, 1 steep, 2 tunnel)") in text
+    failed = len(set(lift_tiles(9014)))
+    assert (f"terrain tiles: {len(offline.calls)} asked about, {failed} without an answer "
+            "(10.0% of the lifts that need them left unrated)") in text
+
+
+def test_upload_is_refused_when_lift_heights_cannot_be_rated(
+        gpkg: Path, metadata_file: Path, tmp_path: Path, offline: FakeProbe,
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    fake = FakeS3()
+    install_fake_boto3(monkeypatch, fake)
+    offline.default = None                                # Mapterhorn is down
+    args = ["--gpkg", str(gpkg), "--metadata", str(metadata_file)]
+    assert bb.cli([*args, "--upload"]) == 3
+    assert fake.puts == []
+    err = capsys.readouterr().err
+    assert "::error::100.0% of the lift heights" in err and "Nothing was uploaded" in err
+
+    # A local build is still written, with those lifts unrated ...
+    out = tmp_path / "out"
+    assert bb.cli([*args, "--out", str(out)]) == 0
+    lifts = json.loads((out / "v1/areas/osm-w900.json").read_text())["lifts"]
+    assert {lf["alt_q"] for lf in lifts} == {None, "bad"}
+    # ... and --allow-unrated uploads anyway.
+    assert bb.cli([*args, "--upload", "--allow-unrated"]) == 0
+    assert fake.puts[-1]["Key"] == bb.BUILD_KEY
+
+
+def test_a_few_unrated_lifts_do_not_stop_the_upload(
+        gpkg: Path, metadata_file: Path, offline: FakeProbe, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeS3()
+    install_fake_boto3(monkeypatch, fake)
+    offline.set_level(lift_tiles(9014), None)             # 1 of the 10 lifts that need tiles
+    args = ["--gpkg", str(gpkg), "--metadata", str(metadata_file), "--upload"]
+    assert bb.MAX_UNRATED == 0.02
+    assert bb.cli(args) == 3                              # 10% is over 2%
+    assert fake.puts == []
+    monkeypatch.setattr(bb, "MAX_UNRATED", 0.10)          # not *over* 10%: goes up
+    assert bb.cli(args) == 0
+    lima_lifts = json.loads(gzip.decompress(fake.objects["v1/areas/osm-w900.json"]["Body"]))["lifts"]
+    by_id = {lf["osm_id"]: lf["alt_q"] for lf in lima_lifts}
+    assert by_id["w9014"] is None and by_id["w9001"] == "fine"
+
+
+def test_no_probe_sends_nothing(gpkg: Path, metadata_file: Path, tmp_path: Path, offline: FakeProbe) -> None:
+    out, cache_file = tmp_path / "out", tmp_path / "tiles.json"
+    args = ["--gpkg", str(gpkg), "--metadata", str(metadata_file), "--out", str(out),
+            "--tile-cache", str(cache_file), "--force"]
+
+    def lima_alt_q() -> dict[str, str | None]:
+        return {lf["osm_id"]: lf["alt_q"] for lf in json.loads((out / "v1/areas/osm-w900.json").read_text())["lifts"]}
+
+    assert bb.cli([*args, "--no-probe"]) == 0
+    assert offline.calls == [] and not cache_file.exists()
+    assert lima_alt_q()["w9001"] is None and lima_alt_q()["w9002"] == "bad"   # the rules need no tiles
+    # A normal run asks, and keeps the answers in --tile-cache ...
+    assert bb.cli(args) == 0
+    asked = len(offline.calls)
+    assert asked > 0 and len(json.loads(cache_file.read_text())["tiles"]) == asked
+    assert lima_alt_q()["w9001"] == "fine"
+    # ... which is all a later --no-probe run (or any run) needs.
+    assert bb.cli([*args, "--no-probe"]) == 0
+    assert bb.cli(args) == 0
+    assert len(offline.calls) == asked
+    assert lima_alt_q()["w9001"] == "fine"
+
+
+def test_only_asks_about_that_areas_lifts(gpkg: Path, metadata_file: Path, tmp_path: Path,
+                                          offline: FakeProbe, capsys: pytest.CaptureFixture[str]) -> None:
+    args = ["--gpkg", str(gpkg), "--metadata", str(metadata_file), "--out", str(tmp_path / "out")]
+    assert bb.cli([*args, "--only", "wd-Q42"]) == 0
+    assert json.loads(capsys.readouterr().out)["lift_alt_q"] == {"fine": 1}
+    payday_ends = [ll(300, 1000, A_ORIGIN), ll(300, -300, A_ORIGIN)]
+    assert set(offline.calls) == {(14, *bb.tile_xy(lat, lon, 14)) for lon, lat in payday_ends}
+    # The default cache file (next to the script; here a temporary one) now holds them.
+    assert len(json.loads(bb.TILE_CACHE_PATH.read_text())["tiles"]) == len(set(offline.calls))
+    offline.calls.clear()
+    assert bb.cli([*args, "--only", LIMA]) == 0
+    assert json.loads(capsys.readouterr().out)["lift_alt_q"] == {"fine": 8, "bad": 6}
+    assert asked_tiles(offline) == {t for way in L_LIFTS if way not in BAD_WAYS for t in lift_tiles(way)}
 
 
 # --- failing loudly ---------------------------------------------------------------------------

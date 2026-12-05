@@ -1,2 +1,4 @@
 __pycache__/
 .pytest_cache/
+.tile-cache.json
+.tile-cache.json.tmp

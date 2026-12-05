@@ -31,10 +31,13 @@ def ll(east_m: float, north_m: float, origin: tuple[float, float] = (LAT0, LON0)
     return (origin[1] + east_m / M_PER_DEG_LON, origin[0] + north_m / M_PER_DEG_LAT)
 
 
-def line(*pts_m: tuple[float, float], origin: tuple[float, float] = (LAT0, LON0), z: list[float] | None = None) -> bytes:
+def line(*pts_m: tuple[float, float], origin: tuple[float, float] = (LAT0, LON0),
+         z: list[float | None] | tuple[float | None, ...] | None = None) -> bytes:
+    """A LineString Z. A ``None`` in ``z`` is a missing height (NaN, as shapely reads a
+    vertex that has none)."""
     coords = [ll(e, n, origin) for e, n in pts_m]
     if z is not None:
-        coords = [(x, y, zz) for (x, y), zz in zip(coords, z)]
+        coords = [(x, y, float("nan") if zz is None else zz) for (x, y), zz in zip(coords, z)]
     else:
         coords = [(x, y, 2000.0) for x, y in coords]
     return shapely.to_wkb(shapely.LineString(coords))
@@ -60,6 +63,59 @@ C_ORIGIN = (40.80, -111.50)   # two generated areas sharing a run
 H_ORIGIN = (40.90, -111.50)   # osm-w400: polygon that misses its runs -> polygon + runs
 D_ORIGIN = (41.00, -111.50)   # sm-77: Skimap.org only
 X_ORIGIN = (41.10, -111.50)   # excluded areas
+L_ORIGIN = (41.20, -111.50)   # osm-w900: one lift per lift-height (`alt_q`) rule
+
+#: Lima Lifts' lifts: OSM way number -> (lift type, the line's two ends in metres from
+#: L_ORIGIN as OSM draws it, the height at each end). They stand 5 km apart, further than a
+#: z13 terrain tile is wide there (3.7 km), so no two share a tile and a test can answer the
+#: tile probe lift by lift.
+L_LIFTS: dict[int, tuple[str, tuple[tuple[float, float], tuple[float, float]], tuple[float | None, float | None]]] = {
+    9001: ("chair_lift", ((0, 0), (0, 1000)), (2000.0, 2400.0)),            # nothing wrong with it
+    9002: ("funicular", ((5000, 0), (5000, 1000)), (2000.0, 2400.0)),
+    9003: ("railway", ((10000, 0), (10000, 1000)), (2000.0, 2400.0)),
+    9004: ("chair_lift", ((15000, 0), (15000, 400)), (2000.0, 2005.0)),     # long and flat
+    9005: ("gondola", ((20000, 0), (20000, 500)), (2000.0, 2008.0)),        # a flat cabin
+    9006: ("chair_lift", ((25000, 0), (25000, 250)), (2000.0, 2004.0)),     # flat, but short
+    9007: ("platter", ((30000, 0), (30000, 400)), (2000.0, 2003.0)),        # flat, but a surface lift
+    9008: ("chair_lift", ((35000, 0), (35000, 100)), (2000.0, 2090.0)),     # rise / length 0.9
+    9009: ("chair_lift", ((40000, 0), (40000, 1000)), (None, 2400.0)),      # a height is missing
+    9010: ("chair_lift", ((45000, 1000), (45000, 0)), (2400.0, 2000.0)),    # drawn top -> bottom
+    9011: ("chair_lift", ((50000, 0), (50000, 1000)), (2000.0, 2400.0)),    # for the 10 m terrain test
+    9012: ("chair_lift", ((55000, 0), (55000, 1000)), (2000.0, 2400.0)),    # for the 30 m terrain test
+    9013: ("cable_car", ((60000, 0), (60000, 3000)), (2000.0, 3000.0)),     # 3 km: its ends are in two tiles
+    9014: ("t-bar", ((65000, 0), (65000, 1000)), (2000.0, 2400.0)),         # for the failing-probe test
+}
+
+
+def lift_tiles(way: int) -> tuple[tuple[int, int], tuple[int, int]]:
+    """The z14 terrain tiles (x, y) under the two ends of one of Lima Lifts' lifts, in the
+    order OSM draws the line."""
+    _type, ends, _z = L_LIFTS[way]
+    out = []
+    for east, north in ends:
+        lon, lat = ll(east, north, L_ORIGIN)
+        out.append(bb.tile_xy(lat, lon, 14))
+    return out[0], out[1]
+
+
+class FakeProbe:
+    """Stands in for ``bb.head_tile``: answers from ``answers`` ({(z, x, y): True, False or
+    None}), anything else with ``default``, and remembers what it was asked."""
+
+    def __init__(self, default: bool | None = True) -> None:
+        self.default = default
+        self.answers: dict[tuple[int, int, int], bool | None] = {}
+        self.calls: list[tuple[int, int, int]] = []
+
+    def __call__(self, z: int, x: int, y: int) -> bool | None:
+        self.calls.append((z, x, y))
+        return self.answers.get((z, x, y), self.default)
+
+    def set_level(self, tiles: tuple[tuple[int, int], ...], level: int | None) -> None:
+        """Make these z14 tiles' finest level 14, 13 or 12, or (None) make the probe fail."""
+        for x, y in tiles:
+            self.answers[(14, x, y)] = None if level is None else level >= 14
+            self.answers[(13, x >> 1, y >> 1)] = None if level is None else level >= 13
 
 
 def area_rows(fid: dict[str, str]) -> list[dict[str, Any]]:
@@ -77,6 +133,7 @@ def area_rows(fid: dict[str, str]) -> list[dict[str, Any]]:
         {**base, "feature_id": fid["D"], "name": "Delta Bowl", "sources": json.dumps([{"id": 77, "type": "skimap.org"}]),
          "run_convention": "japan", "activities": "downhill,nordic", "geom": point(0, 0, D_ORIGIN)},
         {**base, "feature_id": fid["I"], "name": "India Basin", "sources": osm("way/500"), "geom": point(0, 0, X_ORIGIN)},
+        {**base, "feature_id": fid["L"], "name": "Lima Lifts", "sources": osm("way/900"), "geom": point(0, 0, L_ORIGIN)},
         # Excluded: abandoned, nordic-only, and an operating area with nothing in it.
         {**base, "feature_id": fid["E"], "name": "Echo Abandoned", "sources": osm("way/600"), "status": "abandoned",
          "geom": point(5000, 0, X_ORIGIN)},
@@ -148,6 +205,10 @@ def lift_rows(fid: dict[str, str]) -> list[dict[str, Any]]:
         # Beta: a T-bar beside its run.
         {**base, "name": None, "lift_type": "t-bar", "sources": osm("way/2501"), "ski_area_ids": fid["B"],
          "geom": line((100, -500), (100, 500), origin=B_ORIGIN, z=[1500.0, 1700.0])},
+        # Lima Lifts: one lift per lift-height rule (L_LIFTS).
+        *[{**base, "name": f"Lima {way}", "lift_type": lift_type, "sources": osm(f"way/{way}"),
+           "ski_area_ids": fid["L"], "geom": line(*ends, origin=L_ORIGIN, z=z)}
+          for way, (lift_type, ends, z) in L_LIFTS.items()],
     ]
 
 
@@ -170,16 +231,18 @@ def _write_layer(path: Path, layer: str, rows: list[dict[str, Any]], geometry_ty
 
 def write_fixture_gpkg(path: Path, fid: dict[str, str] | None = None,
                        drop_columns: dict[str, list[str]] | None = None,
-                       drop_layers: tuple[str, ...] = ()) -> Path:
+                       drop_layers: tuple[str, ...] = (),
+                       extra_lifts: list[dict[str, Any]] | None = None) -> Path:
     """Write the fixture GeoPackage. ``fid`` sets the (hash-like) feature ids, which
-    OpenSkiData changes every build; ``drop_columns`` / ``drop_layers`` break the schema."""
+    OpenSkiData changes every build; ``drop_columns`` / ``drop_layers`` break the schema;
+    ``extra_lifts`` are more rows for the lift layer, shaped like ``lift_rows``'."""
     fid = fid or default_fids()
     drop_columns = drop_columns or {}
     layers = [
         ("ski_areas_point", area_rows(fid), "Point"),
         ("ski_areas_multipolygon", polygon_rows(fid), "MultiPolygon"),
         ("runs_linestring", run_rows(fid), "LineString Z"),
-        ("lifts_linestring", lift_rows(fid), "LineString Z"),
+        ("lifts_linestring", lift_rows(fid) + (extra_lifts or []), "LineString Z"),
     ]
     for name, rows, gtype in layers:
         if name in drop_layers:
@@ -192,7 +255,7 @@ def write_fixture_gpkg(path: Path, fid: dict[str, str] | None = None,
 def default_fids(salt: str = "build1") -> dict[str, str]:
     import hashlib
 
-    names = ["A", "B", "C1", "C2", "H", "D", "I", "E", "F", "G"]
+    names = ["A", "B", "C1", "C2", "H", "D", "I", "L", "E", "F", "G"]
     return {n: hashlib.sha1(f"{salt}:{n}".encode()).hexdigest() for n in names}
 
 
@@ -204,12 +267,35 @@ METADATA = {
     "files": {"geoPackage": 1},
 }
 
-EXPECTED_KEYS = {"wd-Q42", "osm-r200", "gen-w300", "gen-w310", "osm-w400", "sm-77", "osm-w500"}
+EXPECTED_KEYS = {"wd-Q42", "osm-r200", "gen-w300", "gen-w310", "osm-w400", "sm-77", "osm-w500", "osm-w900"}
+
+#: The real probe, for the tests of the probe itself (they script ``urlopen``).
+REAL_HEAD_TILE = bb.head_tile
 
 
 @pytest.fixture(autouse=True)
 def _small_min_areas(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(bb, "MIN_AREAS", 1)
+
+
+@pytest.fixture(autouse=True)
+def offline(tmp_path: Path) -> Any:
+    """No test reaches the network, or the tile cache file next to the script.
+
+    ``bb.head_tile`` (what the CLI probes with) is a FakeProbe that says every tile exists
+    unless the test changes its answers; ``urlopen`` raises; the default cache file is in
+    ``tmp_path``. It uses a MonkeyPatch of its own, so a test calling ``monkeypatch.undo()``
+    doesn't lift the guard.
+    """
+    def no_network(*_a: Any, **_k: Any) -> None:
+        raise AssertionError("a test tried to open a URL")
+
+    probe = FakeProbe()
+    with pytest.MonkeyPatch.context() as guard:
+        guard.setattr(bb.urllib.request, "urlopen", no_network)
+        guard.setattr(bb, "head_tile", probe)
+        guard.setattr(bb, "TILE_CACHE_PATH", tmp_path / "default-tile-cache.json")
+        yield probe
 
 
 @pytest.fixture

@@ -12,8 +12,10 @@ What it does, once a week (GitHub Actions, .github/workflows/ski-bundles.yml):
 2. Download https://tiles.openskimap.org/openskidata.gpkg (about 412 MB; at most once a day,
    per OpenSkiData's rules for automated downloads).
 3. Keep the operating ski areas with downhill skiing, their downhill runs and their operating
-   lifts. Write one bundle per area (v1/areas/{area_key}.json), an index of every area
-   (v1/index.json), then v1/build.json.
+   lifts. Rate each lift's two station heights (`alt_q`): for that, ask Mapterhorn's tile
+   server which terrain tiles exist under the stations (HEAD requests, each tile once, the
+   answers kept in a cache file). Write one bundle per area (v1/areas/{area_key}.json), an
+   index of every area (v1/index.json), then v1/build.json.
 4. With --upload, put each object in the R2 bucket gzip-compressed, skipping the ones whose
    content hash hasn't changed.
 
@@ -22,6 +24,9 @@ Run it locally:
     pip install -r skidata/requirements.txt
     python skidata/build_bundles.py --out /tmp/ski-bundles
     python skidata/build_bundles.py --gpkg openskidata.gpkg --only wd-Q3821979 --out /tmp/ski
+
+A full build asks Mapterhorn about every tile it hasn't asked about before (about 30,000 the
+first time). Pass --no-probe to ask nothing.
 
 The JSON format is documented in README.md. Change it only together with the backend
 (src/services/ski_resorts.py) and the iOS app (SkiResortStore), and bump BUILDER_VERSION.
@@ -33,6 +38,7 @@ import concurrent.futures
 import datetime as dt
 import gzip
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -40,11 +46,13 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import numpy as np
@@ -61,7 +69,9 @@ USER_AGENT = "HomeboundSkiBundles/1 (+https://www.homeboundapp.com/skidata/)"
 #: Bumped whenever the bundle format or the build rules change. A new value forces a full
 #: rebuild even when OpenSkiData hasn't published a new build.
 #: 2 (2026-11-15): OpenSkiData's full required credit in `attribution`; DISPLAY_NAMES.
-BUILDER_VERSION = 2
+#: 3 (2026-12-04): `alt_q` on every lift (how good its two station heights are);
+#: LIFT_ALT_OVERRIDES and LIFT_ALT_EXCLUDE.
+BUILDER_VERSION = 3
 #: The schema version inside every JSON object ("v"). Object keys live under v1/.
 SCHEMA_VERSION = 1
 #: The OpenSkiData format major version this script was written against. A different one
@@ -80,6 +90,23 @@ DISPLAY_NAMES: dict[str, str] = {
     # OSM's `name` is the pre-2015 "Park City Mountain Resort"; the resort calls itself
     # "Park City Mountain" (parkcitymountain.com).
     "wd-Q3821979": "Park City Mountain",
+}
+
+#: Station heights that replace the source's, by the lift's `osm_id` (a lift can be in
+#: several bundles): ``(bottom_m, top_m, "source, date")``. For a lift whose terrain-sampled
+#: heights are known to be wrong. Its `alt_q` becomes "override". Every entry is listed in
+#: README "Lift heights"; the better fix is upstream (see there), after which it can go.
+LIFT_ALT_OVERRIDES: dict[str, tuple[float, float, str]] = {}
+
+#: Lifts whose station heights must not be used, by `osm_id`, with the reason. Their `alt_q`
+#: is "bad"; the heights stay as the source has them. Also listed in README "Lift heights".
+LIFT_ALT_EXCLUDE: dict[str, str] = {
+    # Town Lift, Park City Mountain: mapped 2131.2 -> 2489.9 m (358.7 m, 1,177 ft). Rides on
+    # it read 3.1% longer than that in the ride audit of 2026-11-27. Only the rise is
+    # published, not each station's height, so there is nothing to override with. (3 Kings
+    # Lift, w52179176, flagged by the same audit, matches its published 439 ft and stays in.)
+    "w10159691": ("published vertical rise 1,232 ft (Lift Blog lift database, read 2026-12-04) "
+                  "against 1,177 ft mapped; which station is off is not known"),
 }
 
 PREFIX = "v1"
@@ -108,6 +135,45 @@ MAX_SHRINK = 0.8
 
 EARTH_RADIUS_M = 6371008.8
 UPLOAD_WORKERS = 16
+
+# Lift station heights: how good they are (`alt_q`, README "Lift heights"). The heights are
+# Mapterhorn terrain sampled under the line's two ends by OpenSkiData, so they are as good as
+# the terrain data there, and wrong where the line isn't on the ground it is drawn over.
+ALT_QUALITIES = ("fine", "medium", "coarse", "bad", "override")
+#: Lifts that run in tunnels and cuttings: the terrain above the line isn't the track.
+TUNNEL_LIFT_TYPES = ("funicular", "railway")
+#: Chairs and cabins. A long, flat one is a transfer between two base areas (Stowe's Over
+#: Easy gondola), not a ride up.
+AERIAL_LIFT_TYPES = ("chair_lift", "gondola", "cable_car", "mixed_lift")
+FLAT_LIFT_MIN_LENGTH_M = 300.0   # a chair or cabin longer than this ...
+FLAT_LIFT_MAX_RISE_M = 10.0      # ... that rises less than this is "bad"
+#: Rise over the straight-line distance between the stations. Above this (about 39 degrees)
+#: the heights, or where the line ends, are taken to be wrong.
+MAX_LIFT_SLOPE = 0.8
+
+#: Mapterhorn's terrain tiles (the usual z/x/y numbering). A tile exists at a zoom level
+#: only where a source that fine covers it, so asking whether it exists says how fine the
+#: terrain under a station is: z14 is finer than about 5 m, z13 about 10 m, and everywhere
+#: has the worldwide 30 m model (z12 and below). Checked by hand on 2026-12-04: Park City
+#: answers 200 at z14; Alyeska 404 at z14 and 200 at z13; Thredbo 404 at both, 200 at z12.
+TILE_URL = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
+TILE_Z_FINE = 14
+TILE_Z_MEDIUM = 13
+TILE_Z_COARSE = 12
+ALT_Q_BY_TILE_Z = {TILE_Z_FINE: "fine", TILE_Z_MEDIUM: "medium", TILE_Z_COARSE: "coarse"}
+#: Where the answers are kept between runs when --tile-cache isn't given.
+TILE_CACHE_PATH = Path(__file__).with_name(".tile-cache.json")
+TILE_CACHE_VERSION = 1
+PROBE_WORKERS = 8          # requests in flight at once
+PROBE_TRIES = 3            # per tile, before giving up on it
+PROBE_TIMEOUT_S = 15.0
+PROBE_SAVE_EVERY = 2000    # tiles between two saves of the cache file
+#: After this many tiles without an answer the server is taken to be down: nothing more is
+#: asked this run, and the lifts still waiting are left unrated.
+PROBE_GIVE_UP = 100
+#: An upload is refused when more than this share of the lifts that need the tile probe
+#: couldn't be rated (--allow-unrated).
+MAX_UNRATED = 0.02
 
 #: Layers and columns this script reads. OpenSkiData says its format is "not stable": if any
 #: of these disappear, the build fails loudly instead of publishing something half empty.
@@ -494,6 +560,210 @@ def run_color(convention: str | None, difficulty: str | None) -> str:
     return table.get(difficulty or "", "grey")
 
 
+# --- lift station heights: how good they are (`alt_q`) -------------------------------------
+
+#: Asks whether the terrain tile z/x/y exists: True, False, or None when it couldn't be
+#: found out. ``head_tile`` is the real one; tests pass their own.
+TileProbe = Callable[[int, int, int], bool | None]
+
+
+def check_lift_alt_tables() -> None:
+    """Fail loudly on a malformed LIFT_ALT_OVERRIDES or LIFT_ALT_EXCLUDE entry: a wrong
+    height there would skew every day ridden on that lift."""
+    problems: list[str] = []
+    osm_id = re.compile(r"^[rwn][1-9][0-9]*$")
+    for key, entry in LIFT_ALT_OVERRIDES.items():
+        ok = (
+            isinstance(entry, tuple) and len(entry) == 3
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in entry[:2])
+            and entry[1] > entry[0]
+            and isinstance(entry[2], str) and entry[2].strip()
+        )
+        if not ok:
+            problems.append(f"LIFT_ALT_OVERRIDES[{key!r}] isn't (bottom_m, top_m, 'source, date') with the top above the bottom")
+    for key, reason in LIFT_ALT_EXCLUDE.items():
+        if not isinstance(reason, str) or not reason.strip():
+            problems.append(f"LIFT_ALT_EXCLUDE[{key!r}] needs a reason")
+    for key in [*LIFT_ALT_OVERRIDES, *LIFT_ALT_EXCLUDE]:
+        if not isinstance(key, str) or not osm_id.match(key):
+            problems.append(f"{key!r} isn't a lift osm_id like 'w10159691'")
+    for key in sorted(set(LIFT_ALT_OVERRIDES) & set(LIFT_ALT_EXCLUDE)):
+        problems.append(f"{key!r} is in both LIFT_ALT_OVERRIDES and LIFT_ALT_EXCLUDE")
+    if problems:
+        raise ValueError("lift height tables:\n  - " + "\n  - ".join(problems))
+
+
+def ground_distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in metres (haversine)."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2)
+    return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(a)))
+
+
+def lift_height_problem(lift_type: str | None, bottom_alt: float | None, top_alt: float | None,
+                        length_m: float) -> str | None:
+    """Why a lift's station heights are "bad" whatever the terrain data is like, else None.
+
+    ``length_m`` is the straight-line distance between the line's two ends. The answers are
+    "missing" (a height isn't there), "tunnel" (a funicular or railway), "flat" (a chair or
+    cabin over 300 m long that rises less than 10 m) and "steep" (rise / length over 0.8).
+    """
+    if bottom_alt is None or top_alt is None:
+        return "missing"
+    if lift_type in TUNNEL_LIFT_TYPES:
+        return "tunnel"
+    rise = top_alt - bottom_alt
+    if lift_type in AERIAL_LIFT_TYPES and length_m > FLAT_LIFT_MIN_LENGTH_M and rise < FLAT_LIFT_MAX_RISE_M:
+        return "flat"
+    if rise > MAX_LIFT_SLOPE * length_m:
+        return "steep"
+    return None
+
+
+def tile_xy(lat: float, lon: float, z: int) -> tuple[int, int]:
+    """The (x, y) of the Web Mercator tile holding a point at zoom ``z`` (the usual
+    z/x/y numbering: x from 180 W eastwards, y from about 85 N southwards)."""
+    n = 1 << z
+    x = int((lon + 180.0) / 360.0 * n)
+    y = int((1.0 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2.0 * n)
+    return min(max(x, 0), n - 1), min(max(y, 0), n - 1)
+
+
+def _tile_key(z: int, x: int, y: int) -> str:
+    return f"{z}/{x}/{y}"
+
+
+def head_tile(z: int, x: int, y: int) -> bool | None:
+    """Whether Mapterhorn has the terrain tile z/x/y, from one HEAD request (no tile is
+    downloaded): True on 200, False on 404, and None when neither came back after
+    PROBE_TRIES tries (another status, a timeout, no connection)."""
+    req = urllib.request.Request(TILE_URL.format(z=z, x=x, y=y), method="HEAD",
+                                 headers={"User-Agent": USER_AGENT})
+    for attempt in range(PROBE_TRIES):
+        if attempt:
+            time.sleep(2.0 * attempt)
+        try:
+            with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT_S) as resp:
+                if resp.status == 200:
+                    return True
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return False
+        except (OSError, http.client.HTTPException):
+            pass
+    return None
+
+
+class TileCache:
+    """Which terrain tiles exist, as far as the probe has learned: ``{"z/x/y": true|false}``.
+
+    With a ``path`` it is read from, and saved to, a JSON file, so a tile is asked about
+    once and not on every build. A tile the probe got no answer for is not remembered.
+    """
+
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path is not None else None
+        self.known: dict[str, bool] = {}
+        self.asked = 0       # tiles the probe was asked about in this run
+        self.failed = 0      # ... of which got no answer
+        self._dirty = False
+        if self.path is not None and self.path.exists():
+            try:
+                data = json.loads(self.path.read_text(encoding="utf-8"))
+                tiles = data["tiles"] if data.get("v") == TILE_CACHE_VERSION else {}
+                self.known = {str(k): v for k, v in tiles.items() if isinstance(v, bool)}
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                log(f"::warning::tile cache {self.path} can't be read ({exc}); starting empty")
+
+    def get(self, z: int, x: int, y: int) -> bool | None:
+        return self.known.get(_tile_key(z, x, y))
+
+    def put(self, z: int, x: int, y: int, exists: bool) -> None:
+        self.known[_tile_key(z, x, y)] = exists
+        self._dirty = True
+
+    def save(self) -> None:
+        if self.path is None or not self._dirty:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        tmp.write_text(json.dumps({"v": TILE_CACHE_VERSION, "tiles": self.known},
+                                  sort_keys=True, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(self.path)
+        self._dirty = False
+
+
+def probe_tiles(tiles: Iterable[tuple[int, int, int]], probe: TileProbe | None, cache: TileCache) -> None:
+    """Ask ``probe`` about every tile the cache doesn't know yet, PROBE_WORKERS at a time,
+    and remember each answer. Without a probe nothing is asked."""
+    todo = sorted({t for t in tiles if cache.get(*t) is None})
+
+    def given_up() -> bool:
+        return cache.failed >= PROBE_GIVE_UP
+
+    if probe is None or not todo or given_up():
+        return
+    lock = threading.Lock()
+
+    def ask(tile: tuple[int, int, int]) -> bool | None:
+        if given_up():
+            return None  # not sent, so not counted
+        answer = probe(*tile)
+        with lock:
+            cache.asked += 1
+            if answer is None:
+                cache.failed += 1
+        return answer
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=PROBE_WORKERS) as pool:
+        for start in range(0, len(todo), PROBE_SAVE_EVERY):
+            chunk = todo[start:start + PROBE_SAVE_EVERY]
+            for tile, answer in zip(chunk, pool.map(ask, chunk)):
+                if answer is not None:
+                    cache.put(*tile, bool(answer))
+            cache.save()
+            if given_up():
+                log(f"::warning::{cache.failed} terrain tiles got no answer from "
+                    f"{TILE_URL.split('/')[2]}; not asking about the rest")
+                break
+
+
+def terrain_levels(tiles: Iterable[tuple[int, int]], probe: TileProbe | None,
+                   cache: TileCache) -> dict[tuple[int, int], int | None]:
+    """The finest zoom level Mapterhorn has for each z14 tile (x, y): 14, else 13, else 12
+    (neither: only the worldwide 30 m model). None when it couldn't be found out.
+
+    z14 is asked first and z13 only for the tiles missing at z14, each tile once (the cache).
+    """
+    tiles = set(tiles)
+    probe_tiles(((TILE_Z_FINE, x, y) for x, y in tiles), probe, cache)
+    parents = {(x >> 1, y >> 1) for x, y in tiles if cache.get(TILE_Z_FINE, x, y) is False}
+    probe_tiles(((TILE_Z_MEDIUM, x, y) for x, y in parents), probe, cache)
+    levels: dict[tuple[int, int], int | None] = {}
+    for x, y in tiles:
+        fine = cache.get(TILE_Z_FINE, x, y)
+        medium = cache.get(TILE_Z_MEDIUM, x >> 1, y >> 1) if fine is False else None
+        if fine:
+            levels[(x, y)] = TILE_Z_FINE
+        elif fine is None or medium is None:
+            levels[(x, y)] = None
+        else:
+            levels[(x, y)] = TILE_Z_MEDIUM if medium else TILE_Z_COARSE
+    return levels
+
+
+def rate_lift_heights(lifts: Iterable[dict[str, Any]], probe: TileProbe | None, cache: TileCache) -> None:
+    """Set ``alt_q`` on the lifts still waiting for it (the ones with ``_tiles``, the z14
+    tiles under their two stations): the coarser of the two stations' levels, or None
+    (unrated) when a level couldn't be found out."""
+    pending = [it for it in lifts if it.get("_tiles")]
+    levels = terrain_levels({t for it in pending for t in it["_tiles"]}, probe, cache)
+    for it in pending:
+        found = [levels[t] for t in it["_tiles"]]
+        it["alt_q"] = None if None in found else ALT_Q_BY_TILE_Z[min(found)]
+
+
 # --- bundle building -------------------------------------------------------------------------
 
 @dataclass
@@ -588,8 +858,14 @@ def display_name(key: str, source_name: str | None) -> str | None:
     return DISPLAY_NAMES.get(key, source_name)
 
 
-def build(source: Source, only: str | None = None, min_areas: int | None = None) -> BuildResult:
+def build(source: Source, only: str | None = None, min_areas: int | None = None,
+          probe: TileProbe | None = None, tile_cache: TileCache | None = None) -> BuildResult:
+    """Build every bundle (or ``only`` one). ``probe`` answers whether a terrain tile exists
+    (``head_tile`` for a real build); without one, lifts are rated only from what
+    ``tile_cache`` already holds, and the rest are left unrated (`alt_q` null)."""
     t0 = time.monotonic()
+    check_lift_alt_tables()
+    cache = tile_cache if tile_cache is not None else TileCache()
     min_areas = MIN_AREAS if min_areas is None else min_areas
     A = source.areas
     n_areas = len(A["feature_id"])
@@ -677,16 +953,38 @@ def build(source: Source, only: str | None = None, min_areas: int | None = None)
             lift_items.append(None)
             lift_raw_xy.append(None)
             continue
+        # How good the two heights are. Decided here unless it takes the terrain tiles
+        # under the stations (`_tiles`), which are asked about further down, all at once.
+        lift_type = _str_or_none(L["lift_type"][j])
+        raw_xy = shapely.get_coordinates(source.lift_geoms[j])
+        (lon_a, lat_a), (lon_b, lat_b) = raw_xy[0], raw_xy[-1]
+        alt_q: str | None = None
+        why: str | None = None
+        tiles: tuple[tuple[int, int], ...] | None = None
+        if osm in LIFT_ALT_EXCLUDE:
+            alt_q, why = "bad", "excluded"
+        elif osm in LIFT_ALT_OVERRIDES:
+            z0, z1 = (_float_or_none(v) for v in LIFT_ALT_OVERRIDES[osm][:2])
+            alt_q = "override"
+        else:
+            why = lift_height_problem(lift_type, z0, z1, ground_distance_m(lat_a, lon_a, lat_b, lon_b))
+            if why is not None:
+                alt_q = "bad"
+            else:
+                tiles = (tile_xy(lat_a, lon_a, TILE_Z_FINE), tile_xy(lat_b, lon_b, TILE_Z_FINE))
         lift_items.append({
             "osm_id": osm,
             "name": _str_or_none(L["name"][j]),
-            "type": _str_or_none(L["lift_type"][j]),
+            "type": lift_type,
             "geom": encode_line(pts),
             "bottom_alt": z0,
             "top_alt": z1,
+            "alt_q": alt_q,
             "_bbox": latlon,
+            "_tiles": tiles,
+            "_why": why,
         })
-        lift_raw_xy.append(shapely.get_coordinates(source.lift_geoms[j]))
+        lift_raw_xy.append(raw_xy)
         idx = len(lift_items) - 1
         for a in _split(L["ski_area_ids"][j]):
             if a in sel_ids:
@@ -701,10 +999,19 @@ def build(source: Source, only: str | None = None, min_areas: int | None = None)
                 membership[osm] = membership.get(osm, 0) + 1
     shared = {osm for osm, count in membership.items() if count > 1}
 
+    # Rate the lift heights that need the terrain tiles: every lift at once in a full
+    # build; with --only, just that area's lifts (in the loop below).
+    if only is None:
+        rate_lift_heights([it for it in lift_items if it is not None], probe, cache)
+        log(f"rated lift heights in {time.monotonic() - t0:.1f}s "
+            f"({cache.asked} terrain tiles asked about, {cache.failed} without an answer)")
+
     result = BuildResult()
     no_geometry = 0
     hull_kinds = {"polygon": 0, "polygon+runs": 0, "runs": 0}
     seen_keys: dict[str, str] = {}
+    alt_q_counts = {q: 0 for q in (*ALT_QUALITIES, "unrated")}
+    bad_reasons: dict[str, int] = {}
 
     for i in selected:
         fid = str(A["feature_id"][i])
@@ -751,6 +1058,12 @@ def build(source: Source, only: str | None = None, min_areas: int | None = None)
 
         runs_sorted = sorted(runs, key=lambda it: _osm_sort_key(it["osm_id"]))
         lifts_sorted = sorted(lifts, key=lambda it: _osm_sort_key(it["osm_id"]))
+        if only is not None:
+            rate_lift_heights(lifts_sorted, probe, cache)
+        for lf in lifts_sorted:
+            alt_q_counts[lf["alt_q"] or "unrated"] += 1
+            if lf["_why"]:
+                bad_reasons[lf["_why"]] = bad_reasons.get(lf["_why"], 0) + 1
         websites = _json_list(A["websites"][i], "ski area websites")
         bundle = {
             "v": SCHEMA_VERSION,
@@ -809,6 +1122,11 @@ def build(source: Source, only: str | None = None, min_areas: int | None = None)
         "skipped_areas_without_geometry": no_geometry,
         "dropped_degenerate_features": dropped_degenerate,
         "skipped_polygon_runs": source.skipped_polygon_runs,
+        # Lift heights, counted per bundle entry like "lifts" (a lift in two areas counts twice).
+        "lift_alt_q": alt_q_counts,
+        "lift_bad_reasons": dict(sorted(bad_reasons.items())),
+        "tile_probes": cache.asked,
+        "tile_probe_failures": cache.failed,
         "seconds": round(time.monotonic() - t0, 1),
     }
     log(f"built {len(result.areas)} bundles in {result.stats['seconds']}s")
@@ -1062,6 +1380,26 @@ def download(url: str, dest: Path, expected_bytes: int | None = None) -> Path:
 
 # --- reporting --------------------------------------------------------------------------------
 
+def unrated_share(result: BuildResult) -> float:
+    """The share of the lifts that needed the tile probe that it left unrated."""
+    counts = result.stats.get("lift_alt_q", {})
+    wanted = sum(counts.get(q, 0) for q in ("fine", "medium", "coarse", "unrated"))
+    return counts.get("unrated", 0) / wanted if wanted else 0.0
+
+
+def lift_height_lines(result: BuildResult) -> list[str]:
+    counts = result.stats.get("lift_alt_q", {})
+    reasons = result.stats.get("lift_bad_reasons", {})
+    qualities = ", ".join(f"{counts.get(q, 0)} {q}" for q in (*ALT_QUALITIES, "unrated"))
+    why_bad = ", ".join(f"{n} {why}" for why, n in reasons.items())
+    return [
+        f"lift heights (alt_q): {qualities}" + (f" (bad: {why_bad})" if why_bad else ""),
+        (f"terrain tiles: {result.stats.get('tile_probes')} asked about, "
+         f"{result.stats.get('tile_probe_failures')} without an answer "
+         f"({unrated_share(result) * 100:.1f}% of the lifts that need them left unrated)"),
+    ]
+
+
 def summary_lines(result: BuildResult, top: int = 10) -> list[str]:
     total_raw = sum(len(a.raw) for a in result.areas.values())
     total_gz = sum(a.gz_bytes for a in result.areas.values())
@@ -1075,6 +1413,7 @@ def summary_lines(result: BuildResult, top: int = 10) -> list[str]:
         f"skipped: {result.stats.get('skipped_areas_without_geometry')} areas without runs, lifts or polygon; "
         f"{result.stats.get('dropped_degenerate_features')} degenerate features; "
         f"{result.stats.get('skipped_polygon_runs')} downhill run polygons in the source (not bundled: lines only)",
+        *lift_height_lines(result),
         "largest bundles (gzip):",
     ]
     for a in sorted(result.areas.values(), key=lambda a: -a.gz_bytes)[:top]:
@@ -1103,6 +1442,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--force", action="store_true", help="build even if OpenSkiData's build is unchanged")
     p.add_argument("--allow-shrink", action="store_true",
                    help=f"publish even with >{int((1 - MAX_SHRINK) * 100)}%% fewer areas than before")
+    p.add_argument("--tile-cache", type=Path, default=TILE_CACHE_PATH, metavar="PATH",
+                   help="where to keep which Mapterhorn terrain tiles exist, so each is asked about once "
+                        "(default: .tile-cache.json next to this script)")
+    p.add_argument("--no-probe", action="store_true",
+                   help="send nothing to Mapterhorn: rate lift heights from the tile cache only and "
+                        "leave the rest unrated")
+    p.add_argument("--allow-unrated", action="store_true",
+                   help=f"upload even with >{int(MAX_UNRATED * 100)}%% of lift heights unrated")
     args = p.parse_args(argv)
     if not args.out and not args.upload:
         p.error("nothing to do: pass --out DIR and/or --upload")
@@ -1141,7 +1488,8 @@ def main(argv: list[str] | None = None) -> int:
             expected = (metadata.get("files") or {}).get("geoPackage")
             gpkg = download(GPKG_URL, workdir / "openskidata.gpkg", expected if isinstance(expected, int) else None)
         source = load_source(gpkg)
-        result = build(source, only=args.only)
+        result = build(source, only=args.only, probe=None if args.no_probe else head_tile,
+                       tile_cache=TileCache(args.tile_cache))
     finally:
         if workdir is not None:
             shutil.rmtree(workdir, ignore_errors=True)
@@ -1152,10 +1500,20 @@ def main(argv: list[str] | None = None) -> int:
             "key": a.key, "name": a.name, "raw_bytes": len(a.raw), "gzip_bytes": a.gz_bytes,
             "runs": a.runs, "named_runs": a.named_runs, "graded_runs": a.graded_runs,
             "lifts": a.lifts, "named_lifts": a.named_lifts,
+            "lift_alt_q": {q: n for q, n in result.stats["lift_alt_q"].items() if n},
         }, ensure_ascii=False, indent=2))
         if args.out:
             LocalStore(args.out).put_json(area_object_key(a.key), a.raw, a.hash)
         return 0
+
+    if args.upload and not args.allow_unrated and unrated_share(result) > MAX_UNRATED:
+        for line in lift_height_lines(result):
+            log(line)
+        raise PublishRefused(
+            f"{unrated_share(result) * 100:.1f}% of the lift heights that need Mapterhorn's terrain tiles "
+            f"couldn't be rated (more than {int(MAX_UNRATED * 100)}%). Nothing was uploaded. Check "
+            f"{TILE_URL.split('/')[2]}, then run again; --allow-unrated uploads anyway."
+        )
 
     lines = summary_lines(result)
     for store in stores:
@@ -1170,7 +1528,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def cli(argv: list[str] | None = None) -> int:
     """main() with failures turned into exit codes and GitHub Actions error annotations:
-    2 = the source isn't shaped as expected, 3 = a publish sanity check refused."""
+    2 = the source isn't shaped as expected, 3 = a publish sanity check refused (the index
+    would shrink too much, or too many lift heights are unrated)."""
     try:
         return main(argv)
     except SchemaError as exc:
