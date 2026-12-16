@@ -6,7 +6,7 @@ Homebound is available on iOS via the [App Store](https://apps.apple.com/us/app/
 
 ## What Homebound Does
 
-Homebound works as a dead man's switch for outdoor activities. Users create a trip with an activity type, destination, expected return time, and grace period. They assign safety contacts who receive notifications at key moments: when the trip starts, when the user checks in, when they check out safely, and critically, when they go overdue. If the user doesn't mark themselves safe by their ETA plus grace period, contacts are automatically alerted with full trip details and last known location. Beyond overdue alerts, users can optionally share their live location—during a trip, or with a chosen Circle of friends for a set time—and watch the people they care about move on a live map.
+Homebound works as a dead man's switch for outdoor activities. Users create a trip with an activity type, destination, expected return time, and grace period. They assign safety contacts who receive notifications at key moments: when the trip starts, when the user checks in, when they check out safely, and critically, when they go overdue. If the user doesn't mark themselves safe by their ETA plus grace period, contacts are automatically alerted with full trip details and last known location. Beyond overdue alerts, users can optionally share their live location: during a trip, in a circle where family or friends all see each other, or with a share list for a set time or until they turn it off. Homebound 1.6 adds ski and snowboard tracking, with runs, vertical, and top speed on iPhone and Apple Watch.
 
 ## Who It's For
 
@@ -15,26 +15,37 @@ Homebound works as a dead man's switch for outdoor activities. Users create a tr
 - Parents tracking kids on field trips
 - Anyone going somewhere and wanting someone to know their plan and expected return time
 - Groups of up to 20 people doing outdoor activities together
+- Resort skiers and snowboarders who want their runs, vertical, and top speed tracked while someone at home knows their plan
 
 ## Key Features
 
 - **Trip Plans**: Create trips with activity type, location, start time, ETA, grace period, and notes
 - **Plan From Anywhere**: Create trips even without a signal—they activate automatically when you reconnect, with automatic time-zone detection
-- **Safety Contacts**: Add up to 2 contacts per trip (5 with Homebound+) who receive email notifications automatically
+- **Safety Contacts**: Add up to 2 contacts per trip (5 with Homebound+) who receive email notifications automatically. A solo trip needs at least one; on a group trip they're optional
 - **Automatic Overdue Alerts**: If you don't check out by ETA + grace period, contacts get your trip details and last known location
 - **Alerts That Reach You**: Overdue and SOS alerts, check-in requests from friends, and check-in reminders on driving trips are Time Sensitive notifications, so they come through Focus and Do Not Disturb
-- **Group Trips**: Plan adventures with up to 20 participants; each person checks in, the trip can optionally let each member finish individually with "I'm home" (everyone is notified as each member gets home), people can be added after a trip starts, and watched members appear together on one live map
-- **Find & Meet Up**: On a group trip, Find on iPhone shows an arrow and the distance to another member for up to 15 minutes, using Ultra Wideband on supported iPhones and GPS with the compass otherwise. The arrow also shows on Apple Watch (which can't start a Find) and in a Live Activity. Any member can set a meetup pin that everyone gets an arrow to
-- **Check-In Photos & Trip Album**: Add a photo when you check in. Every trip has an album of up to 12 photos that you can add to after the trip, and you choose which photos appear in your feed post
+- **Group Trips**: Plan adventures with up to 20 participants; each person checks in, the trip can let each member finish individually with "I'm home" (everyone is notified as each member gets home), people can be added after a trip starts, and watched members appear together on one live map. Safety contacts are optional on group trips, since everyone on the trip looks out for each other; the Home card shows who's still out and who's home, the owner gets a heads-up if no one's watching, and each member can add their own contacts during the trip. If the group goes overdue, everyone still out is told, along with any contacts
+- **Find & Meet Up**: On a group trip, Find on iPhone shows an arrow and the distance to another member for up to 15 minutes, using Ultra Wideband on supported iPhones and GPS with the compass otherwise. The arrow also shows on Apple Watch (which can't start a Find) and in a Live Activity. Any member can set a meetup pin that everyone gets an arrow to. Find also works in a circle when both people turn on "Let this circle find me"; the person being found is always told
+- **Check-In Photos & Trip Album**: Add a photo when you check in. Every trip has an album you can add to after the trip: 5 photos (12 on a group trip), or 12 (25 on a group trip) with Homebound+. Pinch or double-tap to zoom, people on the trip can save the photos to their library, and you choose which photos appear in your feed post
 - **Emergency SOS**: Alert all your safety contacts at once. The alert goes out right away with your last known location and its age, followed by a fresh location if you've moved
-- **Activity Feed & Share Cards**: Photo-first feed posts with a map of each trip's route; share a finished trip as a card in seven designs
-- **Live Location Sharing**: Share your real-time position during active trips with friends who are your safety contacts and with group-trip members; shows how recent each position is, draws a trail, and stops when the trip ends. If the trip goes overdue, email-only contacts also get your last known location, and the trip's tracking page shows the owner's live position
-- **Circles**: Share your live location with a chosen group of friends for a set duration—1 hour, 4 hours, 8 hours, a day, 3 days, or a week—independent of any trip, and stop anytime
+- **Activity Feed & Share Cards**: Photo-first feed posts with a map of each trip's route; share a finished trip as a card in seven designs, plus a Route card for recorded routes and a Ski card for ski days
+- **Live Location Sharing**: Share your real-time position during active trips with friends who are your safety contacts and with group-trip members; shows how recent each position is, draws a trail, and stops when the trip ends. If the trip goes overdue, email-only contacts also get your last known location, and your tracking page shows your live position (on a group trip, each person has their own page)
+- **Circles**: Make a circle with family or friends, and everyone who joins sees each other on the map, with distance and directions to each person. Joining is always a choice, anyone can pause or leave at any time, and if either person is under 18, two people only see each other if they're friends
+- **Share Lists**: Share your live location one way with friends you choose (what Homebound called Circles before 1.6), for 1 hour, 4 hours, 8 hours, a day, 3 days, a week, or until you turn it off, with a reminder every 30 days; independent of any trip, and you can stop anytime
 - **Live Map**: See the friends and trip participants who are sharing with you, live, on one map
 - **Apple Watch App**: Check in, extend your ETA, finish a trip, or send an SOS from your wrist—working directly over the watch's own connection when the phone is out of range. Watch face complications show a live countdown, and the watch schedules its own haptic ETA and grace-period alerts so they fire with no signal at all. The watch taps you when a trip starts, and on group trips it shows the Find arrow to a person or meetup spot.
+- **Ski & Snowboard Tracking**: Start a ski or snowboard trip and Homebound counts runs, vertical, and top speed as you go, on iPhone alone or with Apple Watch (which can start tracking on its own), then saves the whole day, run by run. Safety contacts get the trip plan, not ski stats
+- **Ski Patrol Info**: One tap shows where you are on the mountain (run or lift, resort, coordinates, elevation), ready to show ski patrol or read to 911. Homebound doesn't contact ski patrol or 911 for you
+- **Ski Season**: Season and all-time totals and best days in History, an opt-in friends leaderboard by vertical (this week and this season), and days imported from Slopes, Ski Tracks, or GPX files
+- **Trail Maps** (Homebound+): The resort's trails on ski maps, runs and lifts named, run details, and a replay of a day or a single run
+- **Recorded Routes**: Turn on "Record my route" and Homebound keeps the trip's path, with distance, elevation gain, and moving time (drives and water trips show moving time instead of gain), even with the phone locked and without sharing location. Only you see it unless you post it. Export as GPX, share a Route card, or delete it
+- **Apple Health**: Save recorded routes to Apple Health as workouts, automatically or one trip at a time
+- **Battery Saver**: On trips that record a route, uses less GPS at long stops and on ski lifts; check-ins, alerts, and SOS don't change
+- **Home Sky**: The Home tab's sky follows the time of day, the moon's phase, and the weather, from Apple Weather with an approximate location
 - **Live Activity & Dynamic Island**: See your trip countdown and last check-in on the Lock Screen and Dynamic Island, and check in without unlocking; follow a friend's trip there with Watch Live
 - **Siri & Shortcuts**: Start a Quick Trip by voice ("Start my walk home in Homebound") or from the Shortcuts app, a Home Screen button, or an automation
-- **Friends**: Connect with other Homebound users, see the active trips of friends who've made you their safety contact, check on a friend during their trip with a check-in request or a short message, and answer in one tap with "I'm okay" or a quick reply you can customize
+- **Friends**: Connect with other Homebound users, see the active trips of friends who've made you their safety contact, check on a friend during their trip with a check-in request or a short message, and answer in one tap with "I'm okay" or a quick reply you can customize, from the app, the Lock Screen, or Apple Watch. Custom quick messages are saved to your account
+- **Close Friends**: A private list of your closest friends; post a trip to just them, see their trips in one place, and pick them in one tap
 - **Profile Photos**: Add a photo from your camera or library; uploads are re-encoded and stripped of all metadata, including GPS coordinates
 - **Safety Score**: 0-100 score based on on-time rate, check-in rate, and contact coverage (computed on-device)
 - **Weekly Recap**: Summary of adventure hours, trip count, and safety habits
@@ -44,7 +55,7 @@ Homebound works as a dead man's switch for outdoor activities. Users create a tr
 - **Trip History & Search**: Browse and search past trips (30 days free, unlimited with Homebound+)
 - **Widgets**: Home Screen and Lock Screen widgets showing trip status and countdown; the medium widget adds Check In and Check Out buttons, with a confirm step before checking out
 - **Quick Trips**: One-tap presets for routine outings (5 free, 10 with Homebound+); destination presets can set their own return time from a live travel estimate
-- **Reporting & Blocking**: Report a post, comment, or person, and block anyone; blocked users are managed in Settings > Privacy
+- **Reporting & Blocking**: Report a post, comment, or person, and block anyone; blocked users are managed in Settings > Friends
 - **Referrals (Give 7, Get 7)**: Invite a friend and you each get 7 days of Homebound+ once they finish their first trip
 - **Data Export**: Export your trips, contacts, and profile data anytime
 - **Check-In Reminders**: Set intervals to remind you to check in during trips
@@ -52,17 +63,18 @@ Homebound works as a dead man's switch for outdoor activities. Users create a tr
 
 ## Pricing
 
-The whole safety loop is free—trips, overdue alerts, SOS, group trips, trip photos, Find, Circles, live location, the Apple Watch app, Discover, widgets, Live Activity, Trip Map, achievements, safety score, and data export. Homebound+ raises limits and adds a few conveniences:
+The whole safety loop is free: trips, overdue alerts, SOS, group trips, trip photos, Find, circles and share lists, live location, ski and snowboard tracking, recorded routes and Apple Health, Close Friends, the Apple Watch app, Discover, widgets, Live Activity, Trip Map, achievements, safety score, and data export. Homebound+ raises limits and adds a few conveniences:
 
-- **Free**: 2 safety contacts per trip, 30 days of trip history, 5 Quick Trips, 1 pinned favorite activity, 2 adventure stats, preset check-in intervals (15/30/60/120 min)
-- **Homebound+**: 5 safety contacts per trip, unlimited trip history, 10 Quick Trips, 3 pinned favorite activities, all 8 adventure stats, any check-in interval, custom notification messages, contact groups, Family Sharing on the annual plan
+- **Free**: 2 safety contacts per trip, 30 days of trip history, 5 photos per trip (12 on group trips), 5 Quick Trips, 1 pinned favorite activity, 2 adventure stats, preset check-in intervals (15/30/60/120 min)
+- **Homebound+**: 5 safety contacts per trip, unlimited trip history, 12 photos per trip (25 on group trips), 10 Quick Trips, 3 pinned favorite activities, all 10 adventure stats, any check-in interval, ski trail maps with run and lift names, run details, and replays, custom notification messages, contact groups, Family Sharing on the annual plan
 
 ## Privacy
 
-- Location is only collected when users use a feature that needs it (setting trip location, checking in or extending a trip, sending an SOS, live sharing, Circles, Find and meetup pins on group trips, or Discover)
-- Background location is used only while live sharing (on a trip or with a Circle), a Find, or a destination arrival reminder is running, plus a single reading for a check-in, extension, or SOS sent from the Lock Screen, a notification, or Apple Watch; you can stop sharing anytime
-- Trip photos are shown to group members and, on the feed, only to the trip owner's friends, even on Everyone posts (on a group trip, that includes photos other members added); the trip's latest photo is also on its tracking page, which anyone with the link from a safety contact's email can open; location metadata is removed from every photo
-- Accounts under 18 can only post trips to friends, with the location generalized
+- Location is only collected when users use a feature that needs it (setting trip location, checking in or extending a trip, sending an SOS, live sharing, recording a route, circles and share lists, Find and meetup pins, or Discover)
+- Background location is used only while live sharing (on a trip, in a circle, or with a share list), route recording, a Find, or a destination arrival reminder is running, plus a single reading for a check-in, extension, or SOS sent from the Lock Screen, a notification, or Apple Watch; you can stop sharing anytime
+- Trip photos are shown to everyone on the trip and, on the feed, only to people who reach the post through a friend, never to strangers on Everyone posts (on a solo trip, the owner's friends; on a group post, the friends the owner shares it with, up to the friends of anyone on it, with an under-18 member's photos only going to their own friends); the trip's latest photo is also on its tracking page, which anyone with the link from a safety contact's email can open; location metadata is removed from every photo
+- The weather on the Home tab comes from Apple Weather, which gets an approximate location (rounded to about 1 km), never the exact spot
+- Accounts under 18 can only post trips to friends, with the location generalized; in a circle, if either person is under 18, they only see each other if they're friends
 - Safety score and weekly recap are computed entirely on-device
 - No data sold to advertisers
 - Full account deletion available in settings
