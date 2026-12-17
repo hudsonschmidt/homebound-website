@@ -91,6 +91,12 @@ The whole safety loop is free: trips, overdue alerts, SOS, group trips, trip pho
 
 Homebound is not a replacement for calling 911 or emergency services. It is a supplementary safety tool that notifies personal contacts. In an emergency, always call emergency services first.
 
+## Press Coverage
+
+- [Park City High School grad's safety app may help the lost become Homebound](https://www.parkrecord.com/2026/12/15/park-city-high-school-grads-safety-app-may-help-the-lost-become-homebound/) (The Park Record, December 15, 2026)
+- [Park City High School graduate brings mountain town roots to ski tracking app](https://townlift.com/2026/12/park-city-high-school-graduate-brings-mountain-town-roots-to-ski-tracking-app/) (TownLift, December 9, 2026)
+- [Park City native launches Homebound, a safety app built for the people who head outside](https://townlift.com/2026/07/park-city-native-launches-homebound-a-safety-app-built-for-the-people-who-head-outside/) (TownLift, July 2, 2026)
+
 ## Links
 
 - [Homepage](https://www.homeboundapp.com)

@@ -52,6 +52,11 @@
             margin-bottom: 8px;
         }
         .quote figcaption { font-size: 0.9rem; color: var(--faint); }
+        .card ul.coverage { list-style: none; padding-left: 0; margin-bottom: 0; }
+        .card ul.coverage li { margin-bottom: 14px; }
+        .coverage a { font-weight: 650; }
+        .coverage-meta { display: block; font-size: 0.9rem; color: var(--faint); }
+        #coverage .quote { margin-bottom: 0; }
 
         .founder { margin: 4px 0 22px; }
         .founder img { display: block; width: 100%; height: auto; border-radius: 16px; }
@@ -244,7 +249,21 @@
                 <figcaption>Hudson Schmidt, to TownLift</figcaption>
             </figure>
             <p>Homebound is built for everyone who loves being outside, and for the people waiting for them to come home.</p>
-            <p>In the press: <a href="https://townlift.com/2026/12/park-city-high-school-graduate-brings-mountain-town-roots-to-ski-tracking-app/" rel="noopener">Park City High School graduate brings mountain town roots to ski tracking app</a> (TownLift, December 9, 2026) and <a href="https://townlift.com/2026/07/park-city-native-launches-homebound-a-safety-app-built-for-the-people-who-head-outside/" rel="noopener">Park City native launches Homebound, a safety app built for the people who head outside</a> (TownLift, July 2, 2026).</p>
+        </section>
+
+        <section class="card" id="coverage" aria-labelledby="coverage-title">
+            <h2 id="coverage-title">In the press</h2>
+            <ul class="coverage">
+                <li><a href="https://www.parkrecord.com/2026/12/15/park-city-high-school-grads-safety-app-may-help-the-lost-become-homebound/" rel="noopener">Park City High School grad's safety app may help the lost become Homebound</a><span class="coverage-meta">The Park Record, December 15, 2026</span></li>
+                <li><a href="https://townlift.com/2026/12/park-city-high-school-graduate-brings-mountain-town-roots-to-ski-tracking-app/" rel="noopener">Park City High School graduate brings mountain town roots to ski tracking app</a><span class="coverage-meta">TownLift, December 9, 2026</span></li>
+                <li><a href="https://townlift.com/2026/07/park-city-native-launches-homebound-a-safety-app-built-for-the-people-who-head-outside/" rel="noopener">Park City native launches Homebound, a safety app built for the people who head outside</a><span class="coverage-meta">TownLift, July 2, 2026</span></li>
+            </ul>
+            <figure class="quote">
+                <blockquote>
+                    <p>&ldquo;There are no ads, and your data is never sold. And your location only goes to people you've selected.&rdquo;</p>
+                </blockquote>
+                <figcaption>Hudson Schmidt, to The Park Record</figcaption>
+            </figure>
         </section>
 
         <section class="card" id="downloads" aria-labelledby="downloads-title">
